@@ -1,9 +1,10 @@
 import { Ejercicio, TEMPO_PRACTICA_LENTA_MIN, type EventoEsperado } from "@skilltrack/contracts";
-import { nombreNota } from "@skilltrack/core";
+import { nombreNota, notasEsperadas } from "@skilltrack/core";
 import { FileClock } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { z } from "zod";
 import { pedir } from "../api.ts";
+import { Pentagrama } from "../partitura/Pentagrama.tsx";
 import { Cargado, NOMBRE_MANOS, useCarga } from "../componentes.tsx";
 import { Chip, PaginaCabecera } from "../ui/base.tsx";
 
@@ -71,6 +72,51 @@ function Digitacion({ eventos }: { eventos: EventoEsperado[] }) {
   );
 }
 
+/**
+ * Partitura dibujada a partir de las notas del catálogo: las de la partitura transcrita si
+ * existen (con digitación) o, si no, la escala provisional a manos juntas, sin digitación.
+ */
+function PartituraDelCatalogo({ ejercicio: e }: { ejercicio: Ejercicio }) {
+  const v = e.version_vigente;
+  const { esperadas, secuencia } = notasEsperadas(v.eventos_esperados, e.tonalidad, "juntas");
+  return (
+    <>
+      {/* Región enfocable: en el teléfono la partitura se desplaza hacia los lados. */}
+      <div
+        className="partitura"
+        tabIndex={0}
+        role="region"
+        aria-label={`Partitura de ${e.nombre}, desplazable hacia los lados`}
+      >
+        <figure
+          className="partitura-figura"
+          role="img"
+          aria-label={`Partitura de ${e.nombre}: ${
+            secuencia === "partitura"
+              ? "notas de la partitura transcrita, con la digitación"
+              : `escala de ${e.tonalidad}, dos octavas de subida y bajada a manos juntas, en octavas`
+          }`}
+          data-partitura="generada"
+          data-secuencia={secuencia}
+        >
+          <Pentagrama
+            notas={esperadas}
+            tonalidad={e.tonalidad}
+            compas={e.compas}
+            titulo={e.codigo}
+          />
+        </figure>
+      </div>
+      {secuencia === "provisional" && (
+        <p className="suave" data-pendiente="digitacion-partitura">
+          Escala generada a partir del catálogo. La digitación aparecerá cuando el panel transcriba
+          la partitura y un docente la verifique nota por nota.
+        </p>
+      )}
+    </>
+  );
+}
+
 /** P-33: detalle del ejercicio con partitura, digitación, tempo y guía de posición. */
 export function DetalleEjercicio() {
   const { codigo } = useParams();
@@ -113,10 +159,7 @@ export function DetalleEjercicio() {
                 />
               </>
             ) : (
-              <div className="partitura-pendiente" data-pendiente="partitura">
-                Partitura pendiente de transcripción: la edición del panel se transcribe y un
-                docente la verifica nota por nota antes de publicarla.
-              </div>
+              <PartituraDelCatalogo ejercicio={e} />
             )}
             <h2>Digitación</h2>
             {v.eventos_esperados.length ? (

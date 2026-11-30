@@ -112,6 +112,13 @@ async function estudiante(page: Page, context: BrowserContext): Promise<void> {
 
   await page.locator("a.tarjeta").first().click();
   await expect(page.getByRole("heading", { name: "Guía de posición" })).toBeVisible();
+  // La partitura se dibuja desde el catálogo (sin SVG importado): pentagrama con sus notas.
+  await expect(
+    page
+      .getByRole("img", { name: /^Partitura de / })
+      .locator("[data-nota]")
+      .first(),
+  ).toBeAttached();
   await revisar(page, "detalle del ejercicio");
 
   await page.goto("/microfono");
