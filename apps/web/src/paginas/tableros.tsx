@@ -49,7 +49,8 @@ export function tendencia(actual: number | undefined, anterior: number | undefin
   if (actual === undefined || anterior === undefined) return null;
   const d = Math.round((actual - anterior) * 10) / 10;
   if (d === 0) return "igual que la semana anterior";
-  return d > 0 ? `sube ${d} puntos` : `baja ${-d} puntos`;
+  const puntos = Math.abs(d) === 1 ? "punto" : "puntos";
+  return d > 0 ? `sube ${d} ${puntos}` : `baja ${-d} ${puntos}`;
 }
 
 /** Una serie por variable con su valor en cada semana (null si esa semana no tuvo dato). */
