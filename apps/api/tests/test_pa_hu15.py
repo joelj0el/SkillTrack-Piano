@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import text, update
 from sqlalchemy.orm import Session
 
 from app.modules.institutions.models import AsignacionDocente
@@ -128,3 +128,28 @@ def test_pu_analytics_02_mi_grupo_solo_con_asignacion_vigente_y_estudiante_403(
     )
     db.commit()
     assert como(cliente, e.docente_a).get("/api/tableros/mi-grupo").json()["estudiantes"] == []
+
+
+def test_pu_analytics_04_mi_progreso_no_falla_con_intentos_evaluados_sin_calificacion(
+    cliente: TestClient, db: Session
+):
+    """Un intento evaluado sin reglas vigentes llega sin calificación (null o lista vacía)."""
+    e = escenario.crear(db)
+    guardar(cliente, e.estudiante_a, "2026-11-03T15:00:00Z", None)
+    guardar(cliente, e.estudiante_a, "2026-11-03T16:00:00Z", [])
+    guardar(cliente, e.estudiante_a, "2026-11-04T15:00:00Z", cal(ER_A=80))
+
+    r = como(cliente, e.estudiante_a).get("/api/tableros/mi-progreso")
+    assert r.status_code == 200, r.text
+    assert r.json()["semanas"] == [
+        {"semana": "2026-11-02", "clase": "ER-A", "intentos": 1, "pct_promedio": 80.0},
+    ]
+    # Sin calificación se guarda como NULL de SQL, no como el JSON null.
+    tipos = db.execute(
+        text(
+            "SELECT jsonb_typeof(calificacion) FROM app.intento "
+            "WHERE estudiante_id = :id ORDER BY iniciado_en"
+        ),
+        {"id": e.estudiante_a.id},
+    ).scalars()
+    assert list(tipos) == [None, None, "array"]
