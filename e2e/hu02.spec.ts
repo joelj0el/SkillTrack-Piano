@@ -60,7 +60,7 @@ test("PA-HU02-04: el detalle muestra partitura, digitación, tempo y guía, a 2 
   await expect(page.locator("[data-ilustracion=pendiente]")).toHaveCount(3);
 });
 
-test("PU-web-10: sin partitura importada, el detalle lo dice en lugar de mostrar una vacía", async ({
+test("PU-web-10: sin partitura importada, el detalle dibuja la escala del catálogo y deja la digitación pendiente", async ({
   page,
 }) => {
   const { docente, estudiante, estudianteId } = await parDocenteEstudiante();
@@ -71,6 +71,9 @@ test("PU-web-10: sin partitura importada, el detalle lo dice en lugar de mostrar
   await page.getByRole("link", { name: /EJ-01/ }).click();
   await page.getByRole("link", { name: "Ver el ejercicio" }).click();
 
-  await expect(page.locator("[data-pendiente=partitura]")).toBeVisible();
+  const partitura = page.getByRole("img", { name: /^Partitura de Escala de Do mayor/ });
+  await expect(partitura).toHaveAttribute("data-secuencia", "provisional");
+  await expect(partitura.locator("[data-nota]")).toHaveCount(58);
+  await expect(page.locator("[data-pendiente=partitura]")).toHaveCount(0);
   await expect(page.locator("[data-pendiente=digitacion]")).toBeVisible();
 });
