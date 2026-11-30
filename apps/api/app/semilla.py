@@ -4,7 +4,7 @@ Solo actúa si SEMILLA_DEMO=1. Crea una institución con 1 administrador, 2 doce
 y 1 investigador, 1 superadministrador (publica la referencia y las reglas), las asignaciones y tareas con observaciones (una de ellas vencida). La
 contraseña común sale de SEMILLA_CLAVE (solo para desarrollo). Los nombres son inventados.
 
-Los intentos de demostración (solo los del estudiante demo, a lo largo de 6 semanas) son
+Los intentos de demostración (de los tres estudiantes demo, a lo largo de 6 semanas) son
 FICTICIOS: llevan MARCA_DEMO en la versión del núcleo y en la clase de dispositivo, y no cuentan
 para ninguna tarea. Sirven para que los gráficos se vean en una demostración local.
 
@@ -60,8 +60,27 @@ def _tarea(estudiante, docente, inst, ejercicio, manos, tempos, reps, plazo: dat
     )
 
 
+def sembrar_superadmin(db: Session, clave: str) -> bool:
+    """El superadministrador se crea aunque la demostración ya existiera (bases anteriores)."""
+    if db.scalar(select(Usuario.id).where(Usuario.username == SUPERADMIN[0])) is not None:
+        return False
+    db.add(
+        Usuario(
+            username=SUPERADMIN[0],
+            nombre_visible=SUPERADMIN[1],
+            hash_clave=hash_clave(clave),
+            clave_temporal=False,
+            es_menor=False,
+            superadmin=True,
+        )
+    )
+    db.commit()
+    return True
+
+
 def sembrar(db: Session, clave: str, hoy: date) -> bool:
     """Devuelve False si la demostración completa ya existía."""
+    sembrar_superadmin(db, clave)
     if db.scalar(select(Usuario.id).where(Usuario.username == "estudiante3.demo")) is not None:
         return False
     institucion = db.scalar(select(Institucion).where(Institucion.nombre == INSTITUCION))
@@ -84,17 +103,6 @@ def sembrar(db: Session, clave: str, hoy: date) -> bool:
             db.flush()
             db.add(Membresia(usuario_id=usuario.id, institucion_id=institucion.id, rol=rol))
         usuarios[username] = usuario
-    if db.scalar(select(Usuario.id).where(Usuario.username == SUPERADMIN[0])) is None:
-        db.add(
-            Usuario(
-                username=SUPERADMIN[0],
-                nombre_visible=SUPERADMIN[1],
-                hash_clave=hash_clave(clave),
-                clave_temporal=False,
-                es_menor=False,
-                superadmin=True,
-            )
-        )
     for docente, estudiante in ASIGNACIONES:
         existe = db.scalar(
             select(AsignacionDocente.id).where(
@@ -186,9 +194,13 @@ def sembrar(db: Session, clave: str, hoy: date) -> bool:
 MARCA_DEMO = "demostración"
 SEMANAS_DEMO = 6
 INTENTOS_POR_SEMANA = 3
-# % de partida y mejora semanal de cada variable evaluable (ficticios). E y F quedan sin evaluar,
-# como en la plantilla de reglas v1 ("no evaluable por diseño").
-BASE_DEMO = {"ER-A": (72, 4), "ER-B": (52, 6), "ER-C": (64, 5), "ER-D": (76, 3)}
+# % de partida y mejora semanal de cada variable evaluable, por estudiante (ficticios). E y F
+# quedan sin evaluar, como en la plantilla de reglas v1 ("no evaluable por diseño").
+PERFILES_DEMO = {
+    "estudiante.demo": {"ER-A": (72, 4), "ER-B": (52, 6), "ER-C": (64, 5), "ER-D": (76, 3)},
+    "estudiante2.demo": {"ER-A": (66, 3), "ER-B": (70, 2), "ER-C": (58, 4), "ER-D": (80, 2)},
+    "estudiante3.demo": {"ER-A": (84, 2), "ER-B": (60, 5), "ER-C": (74, 3), "ER-D": (68, 4)},
+}
 INDICADOR_DEMO = {"ER-A": "IND-A1", "ER-B": "IND-B2", "ER-C": "IND-C1", "ER-D": "IND-D1"}
 
 
@@ -196,20 +208,11 @@ def _nivel(pct: float) -> str:
     return "logrado" if pct >= 90 else "en-desarrollo" if pct >= 70 else "por-mejorar"
 
 
-def sembrar_intentos_demo(db: Session, hoy: date) -> int:
-    """Intentos ficticios del estudiante demo en las 2 primeras tareas. Devuelve cuántos creó."""
-    ana = db.scalar(select(Usuario).where(Usuario.username == "estudiante.demo"))
-    if ana is None:
-        return 0
-    ya = db.scalar(
-        select(Intento.id).where(
-            Intento.estudiante_id == ana.id, Intento.clase_dispositivo == MARCA_DEMO
-        )
-    )
-    if ya is not None:
-        return 0
+def _intentos_de(db: Session, estudiante: Usuario, perfil: dict, hoy: date) -> int:
     tareas = list(
-        db.scalars(select(Tarea).where(Tarea.estudiante_id == ana.id).order_by(Tarea.id).limit(2))
+        db.scalars(
+            select(Tarea).where(Tarea.estudiante_id == estudiante.id).order_by(Tarea.id).limit(2)
+        )
     )
     if not tareas:
         return 0
@@ -226,17 +229,21 @@ def sembrar_intentos_demo(db: Session, hoy: date) -> int:
             dia = hoy - timedelta(days=7 * (SEMANAS_DEMO - 1 - semana) + 2 * k)
             calificacion = []
             indicadores = []
-            for clase, (base, mejora) in BASE_DEMO.items():
+            for clase, (base, mejora) in perfil.items():
                 pct = float(min(98, base + mejora * semana + (n * 3) % 7 - 3))
                 calificacion.append({"clase": clase, "nivel": _nivel(pct), "pct": pct})
                 if pct < 90:
                     indicadores.append(INDICADOR_DEMO[clase])
             for clase in ("ER-E", "ER-F"):
                 calificacion.append({"clase": clase, "nivel": "no-evaluado", "pct": None})
+            # La semilla original solo tenía al estudiante demo: sus identificadores no cambian.
+            clave = f"skilltrack-demo/{n}"
+            if estudiante.username != "estudiante.demo":
+                clave = f"skilltrack-demo/{estudiante.username}/{n}"
             db.add(
                 Intento(
-                    client_uuid=str(uuid.uuid5(uuid.NAMESPACE_URL, f"skilltrack-demo/{n}")),
-                    estudiante_id=ana.id,
+                    client_uuid=str(uuid.uuid5(uuid.NAMESPACE_URL, clave)),
+                    estudiante_id=estudiante.id,
                     version_ejercicio_id=version,
                     tarea_id=tarea.id,
                     version_nucleo=MARCA_DEMO,
@@ -259,6 +266,26 @@ def sembrar_intentos_demo(db: Session, hoy: date) -> int:
                 )
             )
             creados += 1
+    return creados
+
+
+def sembrar_intentos_demo(db: Session, hoy: date) -> int:
+    """Intentos ficticios de los estudiantes demo en sus 2 primeras tareas. Devuelve cuántos creó.
+
+    Idempotente por estudiante: a quien ya tiene intentos de demostración no se le agregan más.
+    """
+    creados = 0
+    for username, perfil in PERFILES_DEMO.items():
+        estudiante = db.scalar(select(Usuario).where(Usuario.username == username))
+        if estudiante is None:
+            continue
+        ya = db.scalar(
+            select(Intento.id).where(
+                Intento.estudiante_id == estudiante.id, Intento.clase_dispositivo == MARCA_DEMO
+            )
+        )
+        if ya is None:
+            creados += _intentos_de(db, estudiante, perfil, hoy)
     db.commit()
     return creados
 
