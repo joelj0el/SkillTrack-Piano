@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { CLAVE_DEMO } from "./ayuda.ts";
 
 test("PU-diseno-01: la galería funciona, cambia de tema y respeta la política de seguridad", async ({
   page,
@@ -95,4 +96,35 @@ test("PU-diseno-05: el botón se ve de 44 px en el celular y de 40 px en PC, y r
     );
     expect(blanco).toBe("Abrir diálogo");
   }
+});
+
+test("PU-diseno-06: en PC el contenido llega a 1280 px y usa columnas; en el celular se apila", async ({
+  page,
+}) => {
+  const lado = async () => {
+    const nombre = (await page.getByLabel("Tu nombre").boundingBox())!;
+    const institucion = (await page.getByLabel(/^Institución/).boundingBox())!;
+    return Math.abs(nombre.y - institucion.y) < 1 && institucion.x > nombre.x;
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/solicitar-acceso");
+  const contenido = (await page.locator("main").boundingBox())!;
+  expect(contenido.width).toBeGreaterThan(1200);
+  expect(contenido.width).toBeLessThanOrEqual(1280 + 2 * 32);
+  expect(await lado()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await lado()).toBe(false);
+
+  // La lista de estudiantes del docente: dos columnas en PC.
+  const r = await page.request.post("/api/auth/login", {
+    data: { usuario: "docente.demo", clave: CLAVE_DEMO },
+    headers: { "x-skilltrack-csrf": "1" },
+  });
+  expect(r.status()).toBe(200);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/estudiantes");
+  const filas = page.locator("main .lista > li");
+  await expect(filas.first()).toBeVisible();
+  const [a, b] = [(await filas.nth(0).boundingBox())!, (await filas.nth(1).boundingBox())!];
+  expect(Math.abs(a.y - b.y)).toBeLessThan(1);
 });

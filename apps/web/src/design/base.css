@@ -143,13 +143,85 @@ svg {
 }
 
 .contenedor {
-  max-width: calc(var(--ancho-contenido) + 2 * var(--margen-lateral));
+  max-width: calc(var(--ancho-amplio) + 2 * var(--margen-lateral));
   margin: 0 auto;
   padding: var(--espacio-6) var(--margen-lateral) var(--espacio-12);
 }
 
-.contenedor:has(> .panel, > .publica, > .entrada-pagina, > .pagina-planes) {
-  max-width: calc(var(--ancho-amplio) + 2 * var(--margen-lateral));
+/* Retícula de 12 columnas (ADR-006): en el celular todo se apila; en PC, cada bloque ocupa las
+   columnas que pide (.col-4, .col-6, .col-8; por omisión, las 12). */
+.reticula {
+  display: grid;
+  gap: var(--separacion-tarjetas);
+}
+
+@media (min-width: 64rem) {
+  .reticula {
+    grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
+  }
+
+  .reticula > * {
+    grid-column: span var(--columnas);
+  }
+
+  .reticula > .col-4 {
+    grid-column: span 4;
+  }
+
+  .reticula > .col-6 {
+    grid-column: span 6;
+  }
+
+  .reticula > .col-8 {
+    grid-column: span 8;
+  }
+
+  /* Listas de tarjetas: dos o tres columnas según el ancho (no en la práctica). */
+  .lista:not(:where(.practica, .semaforo, .practica-panel) .lista) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ancho-lista-min)), 1fr));
+    column-gap: var(--separacion-tarjetas);
+  }
+
+  .lista:not(:where(.practica, .semaforo, .practica-panel) .lista) > li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lista:not(:where(.practica, .semaforo, .practica-panel) .lista) > li > .tarjeta {
+    flex: 1;
+  }
+
+  /* Formularios: los campos cortos van de a dos; el texto largo, los grupos y el botón, a lo ancho. */
+  form.formulario {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--espacio-6);
+  }
+
+  form.formulario
+    > :is(
+      label:has(textarea),
+      fieldset,
+      .error,
+      .aviso,
+      p,
+      h2,
+      h3,
+      .fila,
+      details,
+      button,
+      .boton-enlace,
+      div
+    ) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* El texto corrido no se estira a todo el ancho. */
+.legal-texto,
+.pagina-cabecera p {
+  max-width: var(--ancho-lectura);
 }
 
 .con-navegacion .contenedor {

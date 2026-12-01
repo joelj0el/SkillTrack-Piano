@@ -46,8 +46,12 @@
   --separacion-secciones: var(--espacio-8);
 
   /* Medidas. */
-  --ancho-contenido: 48rem;
-  --ancho-amplio: 72rem;
+  /* PC (ADR-006): contenedor de hasta 1280 px con retícula de 12 columnas; el texto corrido no
+     pasa de --ancho-lectura para que las líneas se lean bien. */
+  --ancho-amplio: 80rem;
+  --ancho-lectura: 45rem;
+  --columnas: 12;
+  --ancho-lista-min: 22rem;
   --ancho-lateral: 16rem;
   --ancho-lateral-recogido: 4.5rem;
   --ancho-formulario: 26rem;
