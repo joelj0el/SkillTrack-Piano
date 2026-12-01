@@ -63,8 +63,14 @@ const COLORES = [
   "mano",
   "no-evaluable",
 ];
-const TEXTOS = ["xs", "sm", "md", "lg", "xl", "2xl", "portada"];
-const PIXELES = { xs: 13, sm: 15, md: 17, lg: 20, xl: 28, "2xl": 34, portada: 44 } as const;
+// Escala v3 (ADR-006): celular → PC.
+const TEXTOS = [
+  ["secundario", "13 px"],
+  ["cuerpo", "15 → 16 px"],
+  ["subtitulo", "17 → 20 px"],
+  ["titulo", "20 → 24 px"],
+  ["titulo-grande", "24 → 28 px"],
+] as const;
 
 function Muestras() {
   return (
@@ -80,13 +86,12 @@ function Muestras() {
       </div>
       <h2>Tipografía</h2>
       <div className="tarjeta">
-        <p className="muestra-titulo">DM Serif Display · títulos y saludos</p>
-        <p>Inter · texto de la interfaz</p>
+        <p className="muestra-titulo">Inter · una sola familia para toda la interfaz</p>
       </div>
       <div className="tarjeta">
-        {TEXTOS.map((t) => (
+        {TEXTOS.map(([t, px]) => (
           <p key={t} style={{ fontSize: `var(--texto-${t})` }}>
-            {PIXELES[t as keyof typeof PIXELES]} px · Escala de Do mayor
+            {px} · Escala de Do mayor
           </p>
         ))}
       </div>

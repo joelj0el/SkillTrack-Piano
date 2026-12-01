@@ -297,9 +297,10 @@ export function App() {
   const conNavegacion = habilitada(estado);
   const [recogido, alternar] = useMenuRecogido();
   const clases = ["aplicacion", conNavegacion && "con-navegacion", recogido && "menu-recogido"];
+  const estudiante = estado.tipo === "activo" && roles(estado.usuario).has("estudiante");
   return (
     <ProveedorAvisos>
-      <div className={clases.filter(Boolean).join(" ")}>
+      <div className={clases.filter(Boolean).join(" ")} data-estudiante={estudiante || undefined}>
         <Navegacion recogido={recogido} alternar={alternar} />
         <Barra />
         <main className="contenedor">

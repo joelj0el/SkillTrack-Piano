@@ -14,7 +14,7 @@ body {
   margin: 0;
   min-height: 100dvh;
   font-family: var(--fuente-texto);
-  font-size: var(--texto-md);
+  font-size: var(--texto-cuerpo);
   font-weight: var(--peso-normal);
   line-height: var(--interlineado);
   color: var(--color-texto);
@@ -38,19 +38,18 @@ h3 {
 }
 
 h1 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
 }
 
 h2 {
-  font-size: var(--texto-lg);
+  font-size: var(--texto-titulo);
   font-weight: var(--peso-medio);
   margin: var(--separacion-secciones) 0 var(--espacio-4);
 }
 
 h3 {
-  font-size: var(--texto-md);
+  font-size: var(--texto-subtitulo);
   font-weight: var(--peso-medio);
   margin: var(--espacio-4) 0 var(--espacio-1);
 }
@@ -70,7 +69,7 @@ ul {
 }
 
 code {
-  font-size: var(--texto-md);
+  font-size: var(--texto-cuerpo);
   font-weight: var(--peso-fuerte);
 }
 
@@ -92,6 +91,11 @@ svg {
    móvil; barra superior con la marca y el cambio de tema. */
 .aplicacion {
   min-height: 100dvh;
+}
+
+/* DS-01: lo que lee el estudiante no baja de 15 px; el texto secundario también. */
+.aplicacion[data-estudiante] {
+  --texto-secundario: var(--texto-sm);
 }
 
 .barra {
@@ -116,9 +120,8 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-2);
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-lg);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-fuerte);
   color: var(--color-texto);
 }
 
@@ -182,7 +185,7 @@ svg {
   min-height: var(--alto-toque-grande);
   padding: var(--espacio-1) var(--espacio-2);
   color: var(--color-lateral-suave);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
   line-height: var(--interlineado-titulo);
   text-align: center;
   text-decoration: none;
@@ -327,7 +330,7 @@ svg {
     background: var(--color-lateral);
     color: var(--color-lateral-texto);
     box-shadow: var(--sombra-2);
-    font-size: var(--texto-sm);
+    font-size: var(--texto-secundario);
     font-weight: var(--peso-medio);
     white-space: nowrap;
     opacity: 0;
@@ -377,7 +380,7 @@ svg {
     min-height: var(--alto-toque);
     padding: var(--espacio-2) var(--espacio-3);
     border-radius: var(--radio-md);
-    font-size: var(--texto-md);
+    font-size: var(--texto-cuerpo);
   }
 
   .navegacion a[aria-current="page"] {
@@ -421,7 +424,7 @@ svg {
   background: var(--color-lateral-activo);
   color: var(--color-sobre-lateral-activo);
   font-weight: var(--peso-fuerte);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .lateral-datos,
@@ -436,7 +439,7 @@ svg {
 }
 
 .lateral-rol {
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
   color: var(--color-lateral-suave);
 }
 
@@ -451,9 +454,8 @@ svg {
 }
 
 .pagina-cabecera h1 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
 }
 
 .pagina-cabecera p {
@@ -500,26 +502,25 @@ svg {
 
 .entrada-nombre {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo);
 }
 
 .entrada-lema {
   margin: 0;
   color: var(--color-texto-suave);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .entrada h1 {
   margin-bottom: var(--espacio-4);
-  font-size: var(--texto-lg);
+  font-size: var(--texto-titulo);
   text-align: center;
 }
 
 .entrada-ayuda {
   margin: var(--espacio-4) 0 0;
   text-align: center;
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .entrada-decorado {
@@ -556,9 +557,8 @@ svg {
   .entrada-decorado-frase {
     margin: 0;
     color: var(--color-portada-texto);
-    font-family: var(--fuente-titulo);
-    font-size: var(--texto-portada);
-    line-height: var(--interlineado-portada);
+    font-size: var(--texto-titulo-grande);
+    line-height: var(--interlineado-titulo);
   }
 }
 /* Tarjetas y listas. */
@@ -584,7 +584,7 @@ a.tarjeta:active {
 
 .tarjeta-titulo {
   display: block;
-  font-size: var(--texto-md);
+  font-size: var(--texto-subtitulo);
   font-weight: var(--peso-medio);
 }
 
@@ -646,12 +646,12 @@ a.tarjeta:active {
 
 .suave {
   color: var(--color-texto-suave);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .metadato {
   color: var(--color-texto-suave);
-  font-size: var(--texto-xs);
+  font-size: var(--texto-secundario);
 }
 
 .tarjeta .tarjeta {
@@ -706,7 +706,7 @@ a.tarjeta:active {
   border-radius: var(--radio-completo);
   background: var(--color-superficie-2);
   color: var(--color-texto);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
   font-weight: var(--peso-medio);
 }
 
@@ -811,7 +811,7 @@ input,
 select,
 textarea {
   width: 100%;
-  font-size: var(--texto-md);
+  font-size: var(--texto-campo);
   font-weight: var(--peso-normal);
 }
 
@@ -883,7 +883,7 @@ button,
   border-radius: var(--radio-md);
   background: var(--color-boton);
   color: var(--color-sobre-boton);
-  font-size: var(--texto-md);
+  font-size: var(--texto-boton);
   font-weight: var(--peso-medio);
   text-decoration: none;
   cursor: pointer;
@@ -1259,7 +1259,7 @@ details > summary::-webkit-details-marker {
 }
 
 .meta-dia-cifra {
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo-grande);
   font-weight: var(--peso-fuerte);
   line-height: var(--interlineado-titulo);
 }
@@ -1533,7 +1533,7 @@ details > summary::-webkit-details-marker {
   border-radius: var(--radio-completo);
   background: var(--color-velo-video);
   color: var(--color-texto-sobre-video);
-  font-size: var(--texto-2xl);
+  font-size: var(--texto-conteo);
   font-weight: var(--peso-fuerte);
   line-height: 1;
 }
@@ -1563,7 +1563,7 @@ details > summary::-webkit-details-marker {
 }
 
 .cuenta-atras {
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo-grande);
   font-weight: var(--peso-fuerte);
   text-align: center;
 }
@@ -1783,9 +1783,8 @@ form + .lista {
 }
 
 .resultados > h2 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-fuerte);
 }
 
 .resultados > section:not(:first-child) {
@@ -1819,10 +1818,9 @@ form + .lista {
 
 .portada-titulo {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
-  line-height: var(--interlineado-portada);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
+  line-height: var(--interlineado-titulo);
 }
 
 .portada-raya {
@@ -1837,7 +1835,7 @@ form + .lista {
 .portada-frase {
   max-width: var(--ancho-formulario);
   color: var(--color-portada-suave);
-  font-size: var(--texto-lg);
+  font-size: var(--texto-subtitulo);
 }
 
 .portada-accion {
@@ -1885,7 +1883,7 @@ form + .lista {
   }
 
   .portada-titulo {
-    font-size: var(--texto-portada);
+    font-size: var(--texto-titulo-grande);
   }
 
   .portada-teclado {
@@ -1962,7 +1960,7 @@ form + .lista {
 }
 
 .tarjeta-resumen-valor {
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo);
   font-weight: var(--peso-fuerte);
   line-height: var(--interlineado-titulo);
 }
@@ -1983,9 +1981,8 @@ form + .lista {
 
 .seccion-cabecera h2 {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-fuerte);
 }
 
 /* Calificación por variable del último intento. */
@@ -2089,8 +2086,7 @@ form + .lista {
   top: var(--relleno-tarjeta);
   right: var(--relleno-tarjeta);
   color: var(--color-texto-suave);
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
+  font-size: var(--texto-titulo);
 }
 
 .privacidad {
@@ -2106,9 +2102,8 @@ form + .lista {
 }
 
 .plan :is(h2, h3) {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-fuerte);
 }
 
 /* Columna flexible: el botón de cada plan queda abajo, a la misma altura en las tres. */
@@ -2169,9 +2164,8 @@ form + .lista {
 }
 
 .dialogo.dialogo-planes > h2 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
   margin-bottom: var(--espacio-4);
 }
 
@@ -2184,7 +2178,7 @@ form + .lista {
 
 .plan-precio {
   margin: 0;
-  font-size: var(--texto-2xl);
+  font-size: var(--texto-titulo-grande);
   font-weight: var(--peso-fuerte);
 }
 
@@ -2199,9 +2193,8 @@ form + .lista {
 
 .cierre h2 {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
 }
 
 .cierre-acciones {
@@ -2236,8 +2229,7 @@ form + .lista {
 }
 
 .muestra-titulo {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo);
 }
 
 /* ---- Movimiento v2: solo transform y opacity (DS-07), 150–250 ms ---- */
@@ -2683,7 +2675,7 @@ label.fila > input[type="radio"] {
 }
 
 .legal-texto h2 {
-  font-size: var(--texto-lg);
+  font-size: var(--texto-titulo);
 }
 
 @media (max-width: 30rem) {

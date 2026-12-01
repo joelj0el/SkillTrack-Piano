@@ -4,23 +4,31 @@
 :root {
   color-scheme: light;
 
-  /* Tipografía autoalojada (OFL): Inter para el texto, DM Serif Display para títulos y saludos.
-     Escala 13 / 15 / 17 / 20 / 28 / 34 y 44 solo para portadas (ADR-003). */
+  /* Tipografía (diseño v3, ADR-006): una sola familia, Inter autoalojada (OFL). Tamaños fijos
+     13 / 15 / 17 / 20 y, encima, los semánticos, que en PC (≥ 64rem) crecen: cuerpo 15 → 16,
+     subtítulo 17 → 20, título 20 → 24, título grande 24 → 28. Nada más grande, salvo el número
+     del conteo previo. El texto secundario es de 13 px, salvo para el estudiante (15 px, DS-01). */
   --fuente-texto: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --fuente-titulo: "DM Serif Display", Georgia, "Times New Roman", serif;
   --texto-xs: 0.8125rem;
   --texto-sm: 0.9375rem;
   --texto-md: 1.0625rem;
   --texto-lg: 1.25rem;
-  --texto-xl: 1.75rem;
-  --texto-2xl: 2.125rem;
-  --texto-portada: 2.75rem;
+  --texto-cuerpo: 0.9375rem;
+  --texto-secundario: 0.8125rem;
+  --texto-subtitulo: 1.0625rem;
+  --texto-titulo: 1.25rem;
+  --texto-titulo-grande: 1.5rem;
+  --texto-saludo: 1.25rem;
+  --texto-boton: 0.9375rem;
+  /* Campos de formulario: 16 px, para que el teléfono no amplíe la página al escribir. */
+  --texto-campo: 1rem;
+  /* Excepción (ADR-006): el número del conteo previo se lee a distancia, desde el piano. */
+  --texto-conteo: 2.125rem;
   --peso-normal: 400;
   --peso-medio: 600;
   --peso-fuerte: 700;
   --interlineado: 1.45;
   --interlineado-titulo: 1.25;
-  --interlineado-portada: 1.1;
 
   /* Espaciado: retícula de 4 px. */
   --espacio-1: 0.25rem;
@@ -210,6 +218,16 @@
     --relleno-tarjeta: var(--espacio-6);
     --margen-lateral: var(--espacio-8);
     --separacion-tarjetas: var(--espacio-6);
+  }
+}
+
+/* PC: la escala semántica crece un paso (ADR-006). */
+@media (min-width: 64rem) {
+  :root {
+    --texto-cuerpo: 1rem;
+    --texto-subtitulo: 1.25rem;
+    --texto-titulo: 1.5rem;
+    --texto-titulo-grande: 1.75rem;
   }
 }
 
