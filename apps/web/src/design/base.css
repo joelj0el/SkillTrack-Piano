@@ -111,12 +111,14 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: var(--espacio-3);
-  max-width: var(--ancho-amplio);
+  min-height: var(--alto-barra);
+  max-width: calc(var(--ancho-amplio) + 2 * var(--margen-lateral));
   margin: 0 auto;
-  padding: var(--espacio-2) var(--margen-lateral);
+  padding: 0 var(--margen-lateral);
 }
 
 .marca {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-2);
@@ -126,8 +128,8 @@ svg {
 }
 
 .marca svg {
-  width: var(--espacio-8);
-  height: var(--espacio-8);
+  width: var(--tamano-logo);
+  height: var(--tamano-logo);
 }
 
 .barra-acciones {
@@ -225,14 +227,189 @@ svg {
 }
 
 .con-navegacion .contenedor {
-  padding-bottom: calc(var(--alto-toque-grande) + var(--espacio-12));
+  padding-bottom: calc(var(--alto-pestanas) + var(--espacio-12) + env(safe-area-inset-bottom));
 }
 
-/* Menú: en el móvil solo queda la barra inferior; la marca y la persona se ocultan. */
+/* Menú (ADR-006): lateral solo en PC; en el celular, barra inferior de pestañas (hasta 4 destinos
+   del rol y «Más»), de 56 px de alto y todas del mismo ancho. */
+.lateral,
 .lateral-cabecera,
 .lateral-persona {
   display: none;
 }
+
+.pestanas {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--capa-barra);
+  display: flex;
+  min-height: var(--alto-pestanas);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-lateral);
+  box-shadow: var(--sombra-2);
+}
+
+.pestanas > :is(a, .pestana-mas) {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-1);
+  min-height: var(--alto-pestanas);
+  padding: var(--espacio-1);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-lateral-suave);
+  font-size: var(--texto-secundario);
+  font-weight: var(--peso-normal);
+  line-height: var(--interlineado-titulo);
+  text-align: center;
+  text-decoration: none;
+  transition: transform var(--duracion-corta) var(--curva);
+}
+
+.pestanas > :is(a, .pestana-mas) > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pestanas > :is(a, .pestana-mas):active {
+  transform: scale(var(--escala-pulsado));
+}
+
+.pestanas > :is(a, .pestana-mas):focus-visible {
+  outline-color: var(--color-lateral-texto);
+  outline-offset: calc(-1 * var(--borde-foco));
+}
+
+.pestanas > :is(a, .pestana-mas)[aria-current="page"] {
+  color: var(--color-lateral-texto);
+  font-weight: var(--peso-medio);
+}
+
+/* Pestaña activa: una raya dorada arriba. */
+.pestanas > :is(a, .pestana-mas)::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--espacio-3) auto;
+  height: var(--borde-fuerte);
+  border-radius: var(--radio-sm);
+  background: var(--color-dorado);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity var(--duracion-media) var(--curva),
+    transform var(--duracion-media) var(--curva);
+}
+
+.pestanas > :is(a, .pestana-mas)[aria-current="page"]::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.pestanas svg {
+  width: var(--tamano-icono-grande);
+  height: var(--tamano-icono-grande);
+}
+
+/* Panel «Más»: el resto de los destinos y el perfil. */
+.navegacion-mas {
+  display: grid;
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-4);
+}
+
+.navegacion-mas a {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: var(--alto-toque);
+  padding: 0 var(--espacio-3);
+  border-radius: var(--radio-md);
+  color: var(--color-texto);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+}
+
+.navegacion-mas a[aria-current="page"] {
+  background: var(--color-superficie-2);
+}
+
+.navegacion-mas svg {
+  width: var(--tamano-icono);
+  height: var(--tamano-icono);
+}
+
+/* Pantalla secundaria: «← Volver» y, en PC, las migas de pan. */
+.ruta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+  margin: calc(-1 * var(--espacio-2)) 0 var(--espacio-4);
+}
+
+.ruta .volver {
+  margin-inline-start: calc(-1 * var(--espacio-4));
+}
+
+.migas {
+  display: none;
+  font-size: var(--texto-secundario);
+}
+
+.migas ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-texto-suave);
+}
+
+.migas li + li::before {
+  content: "›" / "";
+  margin-inline: var(--espacio-2);
+}
+
+.migas [aria-current="page"] {
+  color: var(--color-texto);
+  font-weight: var(--peso-medio);
+}
+
+/* Botones de la barra que en el celular quedan solo con su ícono (el nombre sigue accesible). */
+@media (max-width: 47.99rem) {
+  .solo-icono-celular > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .solo-icono-celular {
+    min-width: var(--alto-boton);
+    padding-inline: var(--espacio-2);
+  }
+}
+
+@media (min-width: 64rem) {
+  .pestanas {
+    display: none;
+  }
+
+  .migas {
+    display: block;
+  }
+}
+/* Menú lateral (PC): reglas base que la media consulta de 64rem completa. */
 
 .navegacion {
   position: fixed;
@@ -532,10 +709,6 @@ svg {
 
 .pagina-cabecera p {
   margin: var(--espacio-1) 0 0;
-}
-
-.entrada-pagina > .volver {
-  margin-bottom: var(--espacio-2);
 }
 
 /* Entrada: tarjeta de vidrio y, en el escritorio, el panel decorativo con el teclado. */

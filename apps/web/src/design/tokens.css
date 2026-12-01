@@ -61,6 +61,10 @@
   --alto-toque: 3rem;
   --alto-boton: 2.75rem;
   --alto-toque-grande: 3.5rem;
+  /* Navegación del celular (ADR-006): barra superior y pestañas inferiores de 56 px. */
+  --alto-barra: 3.5rem;
+  --alto-pestanas: 3.5rem;
+  --tamano-logo: 1.75rem;
   --alto-tira-teclas: 0.75rem;
   --alto-portada: 15rem;
   --tamano-icono: 1.25rem;

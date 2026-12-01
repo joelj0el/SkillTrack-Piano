@@ -1,28 +1,17 @@
 import type { Rol } from "@skilltrack/contracts";
 import {
-  BookOpen,
-  Building2,
-  CreditCard,
-  Inbox,
-  ChartLine,
-  ClipboardList,
-  FlaskConical,
-  GraduationCap,
-  House,
+  ArrowLeft,
+  Ellipsis,
   LogIn,
   LogOut,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Sun,
-  TableProperties,
-  UserRound,
-  UsersRound,
-  type LucideIcon,
 } from "lucide-react";
 import { Suspense, lazy, useLayoutEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { NavLink, Navigate, Route, Routes, useLocation, type Location } from "react-router";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, type Location } from "react-router";
 import { SinConexion } from "./componentes.tsx";
 import { Usuarios } from "./paginas/admin.tsx";
 import { DetalleEjercicio, Catalogo } from "./paginas/catalogo.tsx";
@@ -40,9 +29,10 @@ import { InicioPublico } from "./paginas/publica.tsx";
 import { DetalleTarea, MisTareas } from "./paginas/estudiante.tsx";
 import { ModoInvestigacion } from "./paginas/investigacion.tsx";
 import { PaginaMiGrupo, PaginaMiProgreso } from "./paginas/tableros.tsx";
+import { destinosDe, inicioDe, pestanasDe, rutaDe, type Destino } from "./navegacion.ts";
 import { NOMBRE_ROL, roles, rutaInicial, useSesion } from "./sesion.tsx";
 import { aplicarTema, temaGuardado, type Tema } from "./tema.ts";
-import { Boton, EnlaceBoton, Esqueleto, ProveedorAvisos } from "./ui/base.tsx";
+import { Boton, Dialogo, EnlaceBoton, Esqueleto, ProveedorAvisos } from "./ui/base.tsx";
 import { LogoTeclas } from "./ui/ilustraciones.tsx";
 
 const Diseno = lazy(() => import("./paginas/diseno.tsx").then((m) => ({ default: m.Diseno })));
@@ -119,6 +109,7 @@ function BotonTema() {
   return (
     <Boton
       variante="secundario"
+      className="solo-icono-celular"
       icono={tema === "claro" ? Moon : Sun}
       aria-label={`Cambiar a tema ${otro}`}
       onClick={() => {
@@ -131,12 +122,15 @@ function BotonTema() {
   );
 }
 
+/** Logo (pianito y nombre): lleva al inicio del rol, o a la página pública sin sesión. */
 function Marca() {
+  const { estado } = useSesion();
+  const inicio = inicioDe(habilitada(estado) && estado.tipo === "activo" ? estado.usuario : null);
   return (
-    <span className="marca">
+    <Link to={inicio.a} className="marca" aria-label={`SkillTrack-Piano: ir a ${inicio.texto}`}>
       <LogoTeclas />
       <span className="marca-texto">SkillTrack-Piano</span>
-    </span>
+    </Link>
   );
 }
 
@@ -164,8 +158,8 @@ function useMenuRecogido(): [boolean, () => void] {
 }
 
 /**
- * Barra superior: la marca (cuando no hay menú lateral), el cambio de tema y la salida. En la
- * página de inicio pública, "Iniciar sesión" y "Empezar ahora" (abre los planes).
+ * Barra superior compacta (56 px): el logo, el cambio de tema y la salida (en el celular, solo
+ * íconos). En la página de inicio pública, "Iniciar sesión" y "Empezar ahora" (abre los planes).
  */
 function Barra() {
   const { estado, salir } = useSesion();
@@ -186,7 +180,13 @@ function Barra() {
           )}
           <BotonTema />
           {activo && (
-            <Boton variante="secundario" icono={LogOut} onClick={() => void salir()}>
+            <Boton
+              variante="secundario"
+              className="solo-icono-celular"
+              icono={LogOut}
+              aria-label="Salir"
+              onClick={() => void salir()}
+            >
               <span>Salir</span>
             </Boton>
           )}
@@ -196,11 +196,12 @@ function Barra() {
   );
 }
 
-function Destino({ a, icono: Icono, texto }: { a: string; icono: LucideIcon; texto: string }) {
+function EnlaceDestino({ destino, corto = false }: { destino: Destino; corto?: boolean }) {
+  const { a, icono: Icono, texto } = destino;
   return (
-    <NavLink to={a} end={a === "/inicio"}>
+    <NavLink to={a} end={a === "/inicio"} aria-label={corto ? texto : undefined}>
       <Icono aria-hidden="true" />
-      <span>{texto}</span>
+      <span>{corto ? destino.corto : texto}</span>
     </NavLink>
   );
 }
@@ -214,17 +215,15 @@ const iniciales = (nombre: string) =>
     .join("");
 
 /**
- * Menú de cada rol: lateral (azul marino) en el escritorio, con la marca arriba y la persona con
- * su rol abajo; barra inferior de íconos en el móvil. Solo secciones que existen.
+ * Menú lateral del escritorio (azul marino): la marca arriba, los destinos del rol y la persona
+ * con su rol abajo. En el celular lo reemplazan las pestañas inferiores.
  */
 function Navegacion({ recogido, alternar }: { recogido: boolean; alternar: () => void }) {
   const { estado } = useSesion();
   if (estado.tipo !== "activo" || !habilitada(estado)) return null;
-  const r = roles(estado.usuario);
-  const conInicio = r.has("estudiante") || r.has("docente");
   const rol = [
     ...(estado.usuario.superadmin ? ["Superadministración"] : []),
-    ...[...r].map((x) => NOMBRE_ROL[x]),
+    ...[...roles(estado.usuario)].map((x) => NOMBRE_ROL[x]),
   ].join(" · ");
   return (
     <aside className="lateral">
@@ -241,26 +240,9 @@ function Navegacion({ recogido, alternar }: { recogido: boolean; alternar: () =>
         </button>
       </div>
       <nav className="navegacion" aria-label="Principal">
-        {conInicio && <Destino a="/inicio" icono={House} texto="Inicio" />}
-        {r.has("estudiante") && <Destino a="/tareas" icono={ClipboardList} texto="Mis tareas" />}
-        {r.has("docente") && (
-          <Destino a="/estudiantes" icono={GraduationCap} texto="Mis estudiantes" />
-        )}
-        {r.has("docente") && <Destino a="/mi-grupo" icono={TableProperties} texto="Mi grupo" />}
-        {conInicio && <Destino a="/catalogo" icono={BookOpen} texto="Ejercicios" />}
-        {r.has("estudiante") && <Destino a="/mi-progreso" icono={ChartLine} texto="Mi progreso" />}
-        {r.has("admin_inst") && <Destino a="/usuarios" icono={UsersRound} texto="Usuarios" />}
-        {r.has("admin_inst") && <Destino a="/mi-plan" icono={CreditCard} texto="Mi plan" />}
-        {estado.usuario.superadmin && (
-          <Destino a="/admin/planes" icono={Building2} texto="Planes y convenios" />
-        )}
-        {estado.usuario.superadmin && (
-          <Destino a="/admin/solicitudes" icono={Inbox} texto="Solicitudes" />
-        )}
-        {r.has("investigador") && (
-          <Destino a="/investigacion" icono={FlaskConical} texto="Investigación" />
-        )}
-        <Destino a="/perfil" icono={UserRound} texto="Perfil" />
+        {destinosDe(estado.usuario).map((d) => (
+          <EnlaceDestino key={d.a} destino={d} />
+        ))}
       </nav>
       <div className="lateral-persona">
         <span className="avatar" aria-hidden="true">
@@ -275,6 +257,89 @@ function Navegacion({ recogido, alternar }: { recogido: boolean; alternar: () =>
   );
 }
 
+/** Celular: barra inferior con hasta 4 destinos del rol y «Más» (el resto y el perfil). */
+function Pestanas() {
+  const { estado } = useSesion();
+  const { pathname } = useLocation();
+  const [abierto, setAbierto] = useState(false);
+  if (estado.tipo !== "activo" || !habilitada(estado)) return null;
+  const { visibles, mas } = pestanasDe(destinosDe(estado.usuario));
+  const enMas = mas.some((d) => pathname === d.a || pathname.startsWith(`${d.a}/`));
+  return (
+    <>
+      <nav className="pestanas" aria-label="Principal">
+        {visibles.map((d) => (
+          <EnlaceDestino key={d.a} destino={d} corto />
+        ))}
+        <button
+          type="button"
+          className="pestana-mas"
+          aria-haspopup="dialog"
+          aria-expanded={abierto}
+          aria-current={enMas ? "page" : undefined}
+          onClick={() => setAbierto(true)}
+        >
+          <Ellipsis aria-hidden="true" />
+          <span>Más</span>
+        </button>
+      </nav>
+      <Dialogo
+        abierto={abierto}
+        titulo="Más"
+        alCerrar={() => setAbierto(false)}
+        className="dialogo-mas"
+        acciones={
+          <Boton variante="secundario" onClick={() => setAbierto(false)}>
+            Cerrar
+          </Boton>
+        }
+      >
+        <nav className="navegacion-mas" aria-label="Más opciones">
+          {mas.map((d) => (
+            <NavLink key={d.a} to={d.a} onClick={() => setAbierto(false)}>
+              <d.icono aria-hidden="true" />
+              <span>{d.texto}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </Dialogo>
+    </>
+  );
+}
+
+/** Pantallas secundarias: «← Volver» a la pantalla padre y, en PC, las migas de pan. */
+function RutaSecundaria() {
+  const { estado } = useSesion();
+  const { pathname } = useLocation();
+  // Con la clave temporal o el pago pendiente no hay a dónde volver: esa pantalla es obligatoria.
+  if (estado.tipo === "activo" && !habilitada(estado)) return null;
+  const inicio = inicioDe(estado.tipo === "activo" ? estado.usuario : null);
+  const ruta = rutaDe(pathname, inicio);
+  if (!ruta) return null;
+  return (
+    <div className="ruta">
+      <EnlaceBoton
+        to={ruta.padre.a}
+        variante="texto"
+        icono={ArrowLeft}
+        className="volver"
+        aria-label={`Volver a ${ruta.padre.texto}`}
+      >
+        Volver
+      </EnlaceBoton>
+      <nav className="migas" aria-label="Migas de pan">
+        <ol>
+          {ruta.migas.map((m) => (
+            <li key={m.a}>
+              <Link to={m.a}>{m.texto}</Link>
+            </li>
+          ))}
+          <li aria-current="page">{ruta.actual}</li>
+        </ol>
+      </nav>
+    </div>
+  );
+}
 /** Retiene la pantalla anterior hasta que el navegador la captura para la transición. */
 function useUbicacionConTransicion(): Location {
   const ubicacion = useLocation();
@@ -304,6 +369,7 @@ export function App() {
         <Navegacion recogido={recogido} alternar={alternar} />
         <Barra />
         <main className="contenedor">
+          <RutaSecundaria />
           <Routes location={mostrada}>
             <Route
               path="/mi-progreso"
@@ -485,6 +551,7 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <Pestanas />
       </div>
     </ProveedorAvisos>
   );

@@ -145,7 +145,10 @@ describe("diseño v2: inicio público, panel y menú", () => {
       "/api/mis-tareas": { estado: 200, cuerpo: [] },
     });
     abrir("/tareas");
-    const menu = await screen.findByRole("navigation", { name: "Principal" });
+    // El menú lateral (PC); en el celular, las mismas secciones van en pestañas y «Más».
+    const menu = within(await screen.findByRole("complementary")).getByRole("navigation", {
+      name: "Principal",
+    });
     expect(
       within(menu)
         .getAllByRole("link")
@@ -157,7 +160,9 @@ describe("diseño v2: inicio público, panel y menú", () => {
       "/api/auth/me": { estado: 200, cuerpo: usuario("admin_inst") },
     });
     abrir("/perfil");
-    const menuAdmin = await screen.findByRole("navigation", { name: "Principal" });
+    const menuAdmin = within(await screen.findByRole("complementary")).getByRole("navigation", {
+      name: "Principal",
+    });
     expect(
       within(menuAdmin)
         .getAllByRole("link")
@@ -166,10 +171,10 @@ describe("diseño v2: inicio público, panel y menú", () => {
     expect(screen.getByText("Administración", { selector: "dd" })).toBeDefined();
   });
 
-  it("PU-web-35: la entrada tiene Volver al inicio, que lleva a la página pública", async () => {
+  it("PU-web-35: la entrada tiene Volver, que lleva a la página pública", async () => {
     servidor({ "/api/auth/me": { estado: 401, cuerpo: { detail: "Se requiere sesión" } } });
     abrir("/entrar");
-    const volver = await screen.findByRole("link", { name: "Volver al inicio" });
+    const volver = await screen.findByRole("link", { name: "Volver a Inicio" });
     expect(volver.getAttribute("href")).toBe("/");
   });
 
@@ -246,7 +251,9 @@ describe("diseño v2: inicio público, panel y menú", () => {
     expect(document.querySelector(".aplicacion")?.classList.contains("menu-recogido")).toBe(true);
     expect(localStorage.getItem("skilltrack.menu")).toBe("recogido");
     // Recogido, cada ícono conserva su nombre accesible (la etiqueta flotante).
-    const menu = screen.getByRole("navigation", { name: "Principal" });
+    const menu = within(screen.getByRole("complementary")).getByRole("navigation", {
+      name: "Principal",
+    });
     expect(within(menu).getByRole("link", { name: "Usuarios" })).toBeDefined();
     cleanup();
 

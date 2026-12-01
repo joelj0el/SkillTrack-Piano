@@ -1,6 +1,6 @@
-import { ArrowLeft, Scale } from "lucide-react";
+import { Scale } from "lucide-react";
 import type { ReactNode } from "react";
-import { Chip, EnlaceBoton, PaginaCabecera } from "../ui/base.tsx";
+import { Chip, PaginaCabecera } from "../ui/base.tsx";
 
 /**
  * Términos y política de privacidad (ADR-005): texto base que acepta quien se registra. Está
@@ -10,9 +10,6 @@ import { Chip, EnlaceBoton, PaginaCabecera } from "../ui/base.tsx";
 function PaginaLegal({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section className="pagina-planes legal">
-      <EnlaceBoton to="/registro" variante="secundario" icono={ArrowLeft} className="volver">
-        Volver al registro
-      </EnlaceBoton>
       <PaginaCabecera titulo={titulo} />
       <p>
         <Chip tono="tiempo" icono={Scale}>
