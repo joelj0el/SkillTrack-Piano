@@ -20,6 +20,9 @@ const RESTRICCIONES: MediaTrackConstraints = {
   autoGainControl: false,
 };
 
+/** Lo que se guarda de lo último oído: más que el mínimo de PRM-27 (0,5 s). */
+const SEGUNDOS_RECIENTES = 1.5;
+
 export interface Microfono {
   estado: EstadoMicrofono;
   /** Nivel actual (dBFS) para el medidor en vivo. */
@@ -31,6 +34,8 @@ export interface Microfono {
   detener(): Bloque[];
   /** Bloques grabados hasta ahora (sin detener la grabación). */
   grabado(): readonly Bloque[];
+  /** Lo último que se oyó (≈ 1,5 s), se esté grabando o no. */
+  reciente(): Float32Array;
   reintentar(): void;
 }
 
@@ -39,6 +44,7 @@ export function useMicrofono(): Microfono {
   const [nivelDb, setNivelDb] = useState(-100);
   const contexto = useRef<AudioContext | null>(null);
   const grabando = useRef<Bloque[] | null>(null);
+  const memoria = useRef<ReturnType<typeof crearMemoriaReciente> | null>(null);
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
@@ -69,8 +75,10 @@ export function useMicrofono(): Microfono {
       // Medidor de picos: se muestra la ventana más fuerte del último segundo, así no cae a
       // cero entre nota y nota.
       const medidor = crearMedidorDePico(ctx.sampleRate);
+      memoria.current = crearMemoriaReciente(Math.round(ctx.sampleRate * SEGUNDOS_RECIENTES));
       nodo.port.onmessage = (e: MessageEvent<Bloque>) => {
         grabando.current?.push(e.data);
+        memoria.current?.agregar(e.data.muestras);
         const nivel = medidor(e.data.muestras);
         if (nivel !== null) setNivelDb(nivel);
       };
@@ -101,12 +109,36 @@ export function useMicrofono(): Microfono {
     return bloques;
   }, []);
   const grabado = useCallback(() => grabando.current ?? [], []);
+  const reciente = useCallback(() => memoria.current?.leer() ?? new Float32Array(0), []);
   const reintentar = useCallback(() => {
     setEstado({ tipo: "pidiendo" });
     setIntento((i) => i + 1);
   }, []);
 
-  return { estado, nivelDb, contexto, grabar, detener, grabado, reintentar };
+  return { estado, nivelDb, contexto, grabar, detener, grabado, reciente, reintentar };
+}
+
+/**
+ * Memoria de lo último que oyó el micrófono (hasta `maxMuestras`): antes del conteo es el teclado
+ * en silencio, del que el núcleo mide el ruido de fondo (PRM-26).
+ */
+export function crearMemoriaReciente(maxMuestras: number) {
+  const bloques: Float32Array[] = [];
+  let total = 0;
+  return {
+    agregar(muestras: Float32Array): void {
+      bloques.push(muestras);
+      total += muestras.length;
+      while (bloques.length > 1 && total - bloques[0]!.length >= maxMuestras) {
+        total -= bloques.shift()!.length;
+      }
+    },
+    /** Copia de lo guardado, como una sola señal de a lo sumo `maxMuestras`. */
+    leer(): Float32Array {
+      const todo = unir(bloques.map((m) => ({ t: 0, muestras: m }))).muestras;
+      return todo.slice(Math.max(0, todo.length - maxMuestras));
+    },
+  };
 }
 
 /** Une los bloques en una sola señal; devuelve también el instante del primer bloque. */

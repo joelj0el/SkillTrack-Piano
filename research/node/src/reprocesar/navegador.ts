@@ -12,7 +12,9 @@ const VERSION_MEDIAPIPE = resolve(
 
 interface Pagina {
   comprobar(url: string): Promise<Comprobacion>;
-  procesar(datos: PedidoProceso & { url: string }): Promise<SalidaProceso>;
+  procesar(
+    datos: Omit<PedidoProceso, "ruido"> & { url: string; ruido: string | null },
+  ): Promise<SalidaProceso>;
 }
 
 // El Chromium que trae Playwright no lee H.264: hacen falta los navegadores instalados.
@@ -58,9 +60,13 @@ export async function abrirProcesador(): Promise<Procesador> {
       ),
     procesar: (ruta, pedido) =>
       enPagina((p) =>
-        p.evaluate<SalidaProceso, PedidoProceso & { url: string }>(
+        p.evaluate<SalidaProceso, Parameters<Pagina["procesar"]>[0]>(
           (datos) => (globalThis as unknown as Pagina).procesar(datos),
-          { ...pedido, url: publicar(ruta) },
+          {
+            ...pedido,
+            url: publicar(ruta),
+            ruido: pedido.ruido === null ? null : publicar(pedido.ruido),
+          },
         ),
       ),
     cerrar: async () => {

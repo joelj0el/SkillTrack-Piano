@@ -147,6 +147,7 @@
         metronomo,
         tempo,
         tiempos,
+        ruido: urlRuido,
       }) => {
         await cargar(url);
         const { videoWidth: ancho, videoHeight: alto, duration: duracion_s } = video;
@@ -191,6 +192,9 @@
         detector.close();
 
         const { audio, motivo } = await leerAudio(url);
+        // Ruido de fondo del clip de calibración (teclado vacío). Sin él, el núcleo lo mide en lo
+        // grabado antes del primer ataque.
+        const ruido = urlRuido ? (await leerAudio(urlRuido)).audio : null;
         const analisis = analizar(
           {
             series,
@@ -200,6 +204,7 @@
             metronomo,
             ...(tempo === null ? {} : { tempoElegido: tempo }),
             ...(audio ? { audio } : {}),
+            ...(ruido ? { ruido: { muestras: ruido.muestras, tasa: ruido.tasa } } : {}),
           },
           () => performance.now(),
         );

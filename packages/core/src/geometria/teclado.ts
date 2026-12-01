@@ -74,6 +74,21 @@ export function teclaBajo(modelo: ModeloTeclado, p: Punto): TeclaTocada | null {
   return tecla ? { midi: tecla.midi, negra: false, aLoLargo: p.y } : null;
 }
 
+/** Por qué un punto del plano no cae en ninguna tecla del tramo calibrado. */
+export type FueraDelTramo = "graves" | "agudas" | "delante";
+
+/**
+ * Lado por el que el punto se sale del tramo: a la izquierda de la primera blanca (más grave que
+ * lo calibrado), a la derecha de la última (más agudo) o delante del borde frontal. null si cae
+ * en una tecla.
+ */
+export function fueraDelTramo(modelo: ModeloTeclado, p: Punto): FueraDelTramo | null {
+  if (p.x < 0) return "graves";
+  if (p.x > modelo.blancas) return "agudas";
+  if (p.y < 0) return "delante";
+  return null;
+}
+
 export interface ToquesCalibracion {
   frenteIzquierda: Punto;
   frenteDerecha: Punto;

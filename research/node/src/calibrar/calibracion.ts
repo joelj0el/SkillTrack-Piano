@@ -1,11 +1,10 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CalibracionSesion, type EntradaCalibracion } from "@skilltrack/contracts";
+import { CalibracionSesion, type EntradaCalibracion, type Ejercicio } from "@skilltrack/contracts";
 import {
   VERSION_NUCLEO,
   aplicar,
   calibracion,
-  coberturaDelRango,
   invertir,
   modeloTeclado,
   nombreNota,
@@ -13,7 +12,15 @@ import {
   type Homografia,
   type ToquesCalibracion,
 } from "@skilltrack/core";
-import { asociarTomas, leerSesion, nombreSesion, rangoDeTomas } from "./sesion.ts";
+import {
+  asociarTomas,
+  faltaDeRango,
+  leerSesion,
+  nombreRango,
+  nombreSesion,
+  rangoDeTomas,
+  type TomaSesion,
+} from "./sesion.ts";
 
 export class ErrorCalibracion extends Error {}
 
@@ -78,10 +85,56 @@ export function previsualizar({ rango, ancho, alto, toques }: PedidoVista): Vist
   };
 }
 
+/** Rango que necesita cada ejercicio y mano de estas tomas: "EJ-02 MD: Fa4–Fa6". */
+export function rangosPorEjercicio(tomas: TomaSesion[], catalogo: Ejercicio[] = []): string[] {
+  const grupos = new Map<string, TomaSesion[]>();
+  for (const t of tomas) {
+    const clave = `${t.ejercicio} ${t.manos === "juntas" ? "a manos juntas" : t.manos}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), t]);
+  }
+  return [...grupos.entries()].sort().flatMap(([clave, grupo]) => {
+    const r = rangoDeTomas(grupo, catalogo);
+    return r ? [`${clave}: ${nombreRango(r)}`] : [];
+  });
+}
+
+/** La calibración no alcanza: qué teclas marcar y para qué ejercicios. */
+function mensajeDeRango(
+  rango: { min: number; max: number },
+  tomas: TomaSesion[],
+  catalogo: Ejercicio[],
+): string | null {
+  const necesario = rangoDeTomas(tomas, catalogo);
+  const falta = necesario ? faltaDeRango(rango, necesario) : null;
+  if (!falta) return null;
+  return `${falta.marcar} Lo piden: ${rangosPorEjercicio(tomas, catalogo).join("; ")}.`;
+}
+
+/**
+ * Revisa las calibraciones ya guardadas contra las tomas que las usan (con el catálogo, si se da):
+ * una por cada calibración que no cubre lo que se espera tocar.
+ */
+export async function revisarCalibraciones(
+  carpeta: string,
+  catalogo: Ejercicio[] = [],
+): Promise<string[]> {
+  const { tomas } = await leerSesion(carpeta);
+  const avisos: string[] = [];
+  const nombres = (await readdir(carpeta)).filter((n) => /^calibracion-.+.json$/.test(n)).sort();
+  for (const nombre of nombres) {
+    const documento = await leerCalibracion(join(carpeta, nombre));
+    const suyas = tomas.filter((t) => documento.tomas.includes(t.codigo));
+    const mensaje = mensajeDeRango(documento.rango, suyas, catalogo);
+    if (mensaje) avisos.push(`${nombre}: ${mensaje}`);
+  }
+  return avisos;
+}
+
 export async function guardarCalibracion(
   carpeta: string,
   entrada: EntradaCalibracion,
   ahora: () => Date,
+  catalogo: Ejercicio[] = [],
 ): Promise<{ ruta: string; tomas: string[] }> {
   const { clips, tomas } = await leerSesion(carpeta);
   const clip = clips.find((c) => c.codigo === entrada.clip);
@@ -94,15 +147,14 @@ export async function guardarCalibracion(
     );
   }
   const asociadas = asociarTomas(clips, tomas).porClip[clip.codigo] ?? [];
-  const necesario = rangoDeTomas(tomas.filter((t) => asociadas.includes(t.codigo)));
-  if (necesario) {
-    const cobertura = coberturaDelRango(modeloDe(entrada.rango), necesario.min, necesario.max);
-    if (!cobertura.cubre) {
-      throw new ErrorCalibracion(
-        `El rango no alcanza para las tomas de este clip: faltan las ${cobertura.faltan.join(" y ")}.`,
-      );
-    }
-  }
+  modeloDe(entrada.rango);
+  const mensaje = mensajeDeRango(
+    entrada.rango,
+    tomas.filter((t) => asociadas.includes(t.codigo)),
+    catalogo,
+  );
+  if (mensaje)
+    throw new ErrorCalibracion(`El rango no alcanza para las tomas de este clip. ${mensaje}`);
 
   const sesion = nombreSesion(clip);
   const documento = CalibracionSesion.parse({

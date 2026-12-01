@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { aplicar, homografia } from "./homografia.ts";
+import { eventosVisuales } from "../rasgos/dedos.ts";
 import {
   calibracion,
   coberturaDelRango,
   esNegra,
+  fueraDelTramo,
   modeloTeclado,
   rangoEnCuadro,
   teclaBajo,
@@ -138,5 +140,28 @@ describe("rango dentro del cuadro", () => {
     expect(rangoEnCuadro(escala(0), modelo, 1000, 600)).toEqual({ cubre: true, faltan: [] });
     expect(rangoEnCuadro(escala(-150), modelo, 1000, 600).faltan).toEqual(["graves"]);
     expect(rangoEnCuadro(escala(150), modelo, 1000, 600).faltan).toEqual(["agudas"]);
+  });
+});
+
+describe("puntas fuera del tramo calibrado", () => {
+  it("PU-geometry-15: dice por qué lado se sale una punta: graves, agudas o delante", () => {
+    const modelo = modeloTeclado(60, 72); // Do4–Do5: 8 blancas
+    expect(fueraDelTramo(modelo, { x: -0.2, y: 0.5 })).toBe("graves");
+    expect(fueraDelTramo(modelo, { x: 8.3, y: 0.5 })).toBe("agudas");
+    expect(fueraDelTramo(modelo, { x: 3, y: -0.4 })).toBe("delante");
+    expect(fueraDelTramo(modelo, { x: 3, y: 0.5 })).toBeNull();
+    // Fuera por la izquierda y por delante a la vez: manda el lado (el rango calibrado).
+    expect(fueraDelTramo(modelo, { x: -1, y: -1 })).toBe("graves");
+  });
+
+  it("PU-geometry-16: un descenso sobre una tecla fuera del tramo queda sin tecla y con su lado", () => {
+    const modelo = modeloTeclado(60, 72);
+    const [evento] = eventosVisuales(
+      "MD",
+      [{ dedo: "indice", t: 1, profundidad: 0.1 }],
+      () => ({ x: 9.5, y: 0.5 }),
+      modelo,
+    );
+    expect(evento).toMatchObject({ midi: null, fuera: "agudas", ocluido: false });
   });
 });

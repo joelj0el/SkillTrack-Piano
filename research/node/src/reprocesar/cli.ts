@@ -25,8 +25,18 @@ function imprimir(r: ReporteReproceso): void {
       (p) =>
         `${p.codigo}: ${p.duracion_proceso_s} s para ${Math.round(p.duracion_video_s)} s de video; ` +
         `${p.con_manos}/${p.fotogramas} fotogramas con manos, ${p.perdidos} perdidos; ` +
-        `${p.porcentaje_evaluable} % evaluable; evaluable=${p.evaluable ? "si" : "no"}`,
+        `${p.porcentaje_evaluable} % evaluable; evaluable=${p.evaluable ? "si" : "no"}\n    ` +
+        `notas ${p.notas.esperadas}: audio ${p.notas.A}, visión ${p.notas.V}, ambos ${p.notas.VA}, ` +
+        `ninguno ${p.notas.ninguna}; ` +
+        (p.audio
+          ? `ataques ${p.audio.ataques} (con clase ${p.audio.con_clase}, ruido: ${p.audio.ruido ?? "sin medir"}); `
+          : "sin audio; ") +
+        `sin tecla: graves ${p.sin_tecla.graves}, agudas ${p.sin_tecla.agudas}, delante ${p.sin_tecla.delante}`,
     ),
+  );
+  seccion(
+    "RANGO DE CALIBRACIÓN INSUFICIENTE",
+    r.rango_insuficiente.map((n) => `${n.codigo}: ${n.marcar}`),
   );
   seccion("Ya estaban hechas", r.ya_hechas);
   seccion(

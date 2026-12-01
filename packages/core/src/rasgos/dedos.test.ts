@@ -97,7 +97,16 @@ describe("eventos visuales", () => {
     );
     expect(eventos).toEqual([
       // La punta del índice cae a media tecla (y = 0,5): esa es la zona de contacto.
-      { mano: "MD", dedo: "indice", t: 0.2, midi: 62, ocluido: false, profundidad: 0.1, zona: 0.5 },
+      {
+        mano: "MD",
+        dedo: "indice",
+        t: 0.2,
+        midi: 62,
+        ocluido: false,
+        profundidad: 0.1,
+        zona: 0.5,
+        fuera: null,
+      },
       {
         mano: "MD",
         dedo: "pulgar",
@@ -106,6 +115,7 @@ describe("eventos visuales", () => {
         ocluido: true,
         profundidad: 0.1,
         zona: null,
+        fuera: null,
       },
     ]);
   });

@@ -2,7 +2,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, resolve } from "node:path";
-import { EntradaCalibracion } from "@skilltrack/contracts";
+import { EntradaCalibracion, type Ejercicio } from "@skilltrack/contracts";
 import { ErrorCalibracion, guardarCalibracion, previsualizar } from "./calibracion.ts";
 import { asociarTomas, leerSesion, nombreSesion, rangoDeTomas } from "./sesion.ts";
 
@@ -61,7 +61,7 @@ function validar<T>(
   return r.data as T;
 }
 
-async function datosDeSesion(carpeta: string) {
+async function datosDeSesion(carpeta: string, catalogo: Ejercicio[]) {
   const { clips, tomas } = await leerSesion(carpeta);
   const { porClip, sinCalibracion } = asociarTomas(clips, tomas);
   return {
@@ -74,7 +74,10 @@ async function datosDeSesion(carpeta: string) {
         hora: clip.hora,
         sesion,
         tomas: asociadas,
-        rango_sugerido: rangoDeTomas(tomas.filter((t) => asociadas.includes(t.codigo))),
+        rango_sugerido: rangoDeTomas(
+          tomas.filter((t) => asociadas.includes(t.codigo)),
+          catalogo,
+        ),
         guardada: existsSync(join(carpeta, `calibracion-${sesion}.json`)),
       };
     }),
@@ -115,6 +118,7 @@ export function servirVideo(req: IncomingMessage, res: ServerResponse, ruta: str
 async function atender(
   carpeta: string,
   ahora: () => Date,
+  catalogo: Ejercicio[],
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
@@ -127,7 +131,7 @@ async function atender(
     res.writeHead(200, { "content-type": "text/css; charset=utf-8" });
     res.end(await readFile(TOKENS));
   } else if (req.method === "GET" && ruta === "/api/sesion") {
-    json(res, 200, await datosDeSesion(carpeta));
+    json(res, 200, await datosDeSesion(carpeta, catalogo));
   } else if (req.method === "GET" && ruta.startsWith("/video/")) {
     // Solo los clips que lista la sesión: el nombre nunca se usa para armar una ruta.
     const codigo = decodeURIComponent(ruta.slice("/video/".length));
@@ -138,13 +142,17 @@ async function atender(
     json(res, 200, previsualizar(validar(PedidoVista, await leerCuerpo(req))));
   } else if (req.method === "POST" && ruta === "/api/guardar") {
     const entrada = validar<EntradaCalibracion>(EntradaCalibracion, await leerCuerpo(req));
-    json(res, 200, await guardarCalibracion(carpeta, entrada, ahora));
+    json(res, 200, await guardarCalibracion(carpeta, entrada, ahora, catalogo));
   } else {
     throw new ErrorDePedido(404, "No encontrado");
   }
 }
 
-export function crearServidor(carpeta: string, ahora: () => Date = () => new Date()): Server {
+export function crearServidor(
+  carpeta: string,
+  ahora: () => Date = () => new Date(),
+  catalogo: Ejercicio[] = [],
+): Server {
   return createServer((req, res) => {
     // Rechaza otros nombres de host: una página externa no puede alcanzar la sesión por DNS.
     const host = (req.headers.host ?? "").replace(/:\d+$/, "");
@@ -152,7 +160,7 @@ export function crearServidor(carpeta: string, ahora: () => Date = () => new Dat
       json(res, 403, { error: "Solo se atiende al equipo local" });
       return;
     }
-    atender(carpeta, ahora, req, res).catch((error: unknown) => {
+    atender(carpeta, ahora, catalogo, req, res).catch((error: unknown) => {
       if (error instanceof ErrorDePedido) json(res, error.estado, { error: error.message });
       else if (error instanceof ErrorCalibracion) json(res, 422, { error: error.message });
       else {

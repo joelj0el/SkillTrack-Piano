@@ -3,6 +3,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Ejercicio } from "@skilltrack/contracts";
 import {
+  coberturaDelRango,
+  modeloTeclado,
+  nombreNota,
   notasEsperadas,
   rangoDe,
   type NotaEsperada,
@@ -152,10 +155,56 @@ export function esperadasDe(toma: TomaSesion, catalogo: Ejercicio[] = []): Esper
   };
 }
 
+export interface Rango {
+  min: number;
+  max: number;
+}
+
 /** Tramo de teclas que debe cubrir la calibración para servir a todas estas tomas. */
-export function rangoDeTomas(tomas: TomaSesion[]): { min: number; max: number } | null {
-  const notas = tomas.flatMap((t) => esperadasDe(t)?.esperadas ?? []);
+export function rangoDeTomas(tomas: TomaSesion[], catalogo: Ejercicio[] = []): Rango | null {
+  const notas = tomas.flatMap((t) => esperadasDe(t, catalogo)?.esperadas ?? []);
   return notas.length ? rangoDe(notas) : null;
+}
+
+/** "Do4–Do6": las blancas que encierran el rango, que son las que se marcan al calibrar. */
+export function nombreRango(r: Rango): string {
+  const m = modeloTeclado(r.min, r.max);
+  return `${nombreNota(m.primeraBlanca)}–${nombreNota(m.ultimaBlanca)}`;
+}
+
+export interface FaltaDeRango {
+  calibrado: Rango;
+  necesario: Rango;
+  faltan: ("graves" | "agudas")[];
+  /** Qué teclas marcar al recalibrar, en palabras. */
+  marcar: string;
+}
+
+/**
+ * ¿El tramo calibrado cubre las notas que se esperan? Si no, dice qué teclas marcar: desde la
+ * blanca más grave que hace falta hasta la más aguda, uniendo lo calibrado con lo necesario.
+ */
+export function faltaDeRango(calibrado: Rango, necesario: Rango): FaltaDeRango | null {
+  const { cubre, faltan } = coberturaDelRango(
+    modeloTeclado(calibrado.min, calibrado.max),
+    necesario.min,
+    necesario.max,
+  );
+  if (cubre) return null;
+  const union = modeloTeclado(
+    Math.min(calibrado.min, necesario.min),
+    Math.max(calibrado.max, necesario.max),
+  );
+  return {
+    calibrado,
+    necesario,
+    faltan,
+    marcar:
+      `La calibración cubre ${nombreRango(calibrado)} y hacen falta ${nombreRango(necesario)}: ` +
+      `recalibra con la nota grave en ${nombreNota(union.primeraBlanca)} (MIDI ${union.primeraBlanca}) ` +
+      `y la aguda en ${nombreNota(union.ultimaBlanca)} (MIDI ${union.ultimaBlanca}), y toca los bordes ` +
+      `de esas dos teclas.`,
+  };
 }
 
 export function nombreSesion(clip: ClipSesion): string {

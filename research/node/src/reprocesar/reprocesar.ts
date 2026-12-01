@@ -13,6 +13,7 @@ import {
   MINIMO_EVALUABLE,
   VERSION_NUCLEO,
   fraccionEvaluable,
+  rangoDe,
   type NotaEsperada,
   type RespuestaAnalisis,
 } from "@skilltrack/core";
@@ -20,8 +21,10 @@ import { leerCalibracion } from "../calibrar/calibracion.ts";
 import {
   asociarTomas,
   esperadasDe,
+  faltaDeRango,
   leerSesion,
   type EsperadasDeToma,
+  type FaltaDeRango,
   type TomaSesion,
 } from "../calibrar/sesion.ts";
 import { PaqueteRechazado, verificarPaquete } from "../ingesta/paquetes.ts";
@@ -29,7 +32,7 @@ import type { Base } from "../ingesta/registro.ts";
 import { booleano } from "../ingesta/validar.ts";
 import { leerCodecs, type Codecs } from "./codecs.ts";
 
-export const VERSION_REPROCESO = "1.2.0";
+export const VERSION_REPROCESO = "1.3.0";
 const RESULTADO = "resultado.json";
 const LANDMARKS = "landmarks.jsonl";
 const AUDIO = "audio_events.json";
@@ -46,6 +49,8 @@ export interface PedidoProceso {
   tempo: number | null;
   /** Instantes a los que saltar, uno por fotograma; null si el contenedor no los da. */
   tiempos: number[] | null;
+  /** Clip de calibración (teclado vacío) de la sesión: de su audio sale el ruido de fondo. */
+  ruido: string | null;
 }
 
 export interface SalidaProceso {
@@ -90,7 +95,15 @@ export interface ReporteReproceso {
     perdidos: number;
     porcentaje_evaluable: number;
     evaluable: boolean;
+    /** Notas esperadas y con qué se resolvió cada una (PRM-16 v2). */
+    notas: { esperadas: number; A: number; V: number; VA: number; ninguna: number };
+    /** Ataques oídos y cuántos con clase; null sin pista de audio. */
+    audio: { ataques: number; con_clase: number; ruido: "calibracion" | "previo" | null } | null;
+    /** Eventos visuales sin tecla, por el lado por el que se salieron del tramo calibrado. */
+    sin_tecla: { graves: number; agudas: number; delante: number };
   }[];
+  /** Tomas cuya calibración no cubre las notas que se esperan: se procesan, pero se avisa. */
+  rango_insuficiente: ({ codigo: string } & Omit<FaltaDeRango, "faltan">)[];
   ya_hechas: string[];
   no_decodificables: {
     codigo: string;
@@ -244,14 +257,29 @@ function documentos(
             notas: acustico.notas,
             tempo: acustico.tempo,
             fusion: acustico.fusion,
+            ruido: acustico.ruido,
+            separacion_s: acustico.separacion_s,
           }
         : null,
+      resolucion: s.analisis.resolucion,
     },
     porcentaje_evaluable: pct,
     // Una toma que el docente marcó como no evaluable nunca pasa a serlo por el análisis.
     evaluable: { planilla, analisis, final: planilla && analisis },
   });
   return { landmarks, audio, resultado };
+}
+
+function resumenNotas(s: SalidaProceso): ReporteReproceso["procesadas"][number]["notas"] {
+  const cuenta = { esperadas: s.analisis.resolucion.length, A: 0, V: 0, VA: 0, ninguna: 0 };
+  for (const r of s.analisis.resolucion) cuenta[r.modalidad ?? "ninguna"]++;
+  return cuenta;
+}
+
+function sinTecla(s: SalidaProceso): ReporteReproceso["procesadas"][number]["sin_tecla"] {
+  const cuenta = { graves: 0, agudas: 0, delante: 0 };
+  for (const v of s.analisis.visuales) if (v.fuera) cuenta[v.fuera]++;
+  return cuenta;
 }
 
 async function actualizarEvaluable(
@@ -296,6 +324,7 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
   const avisar = op.avisar ?? (() => {});
   const reporte: ReporteReproceso = {
     procesadas: [],
+    rango_insuficiente: [],
     ya_hechas: [],
     no_decodificables: [],
     sin_calibracion: [],
@@ -372,6 +401,18 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
     try {
       const esperadas = esperadasDe(p.toma, op.catalogo);
       if (!esperadas) throw new ErrorReproceso(`Ejercicio desconocido: ${p.toma.ejercicio}`);
+      const falta = esperadas.esperadas.length
+        ? faltaDeRango(calibracion.rango, rangoDe(esperadas.esperadas))
+        : null;
+      if (falta) {
+        reporte.rango_insuficiente.push({
+          codigo,
+          calibrado: falta.calibrado,
+          necesario: falta.necesario,
+          marcar: falta.marcar,
+        });
+      }
+      const clipCalibracion = join(carpeta, "calibracion", calibracion.video.archivo);
       const salida = await procesador.procesar(join(p.ruta, p.meta.video.archivo), {
         homografia: calibracion.homografia,
         rango: calibracion.rango,
@@ -379,6 +420,7 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
         metronomo: p.meta.campos.modo_metronomo === "con" ? "con" : "sin",
         tempo: tempoDe(p),
         tiempos: codecs.tiempos,
+        ruido: existsSync(clipCalibracion) ? clipCalibracion : null,
       });
       const docs = documentos(p, esperadas, calibracion, codecs, procesador.version_modelo, salida);
       await escribir(p, docs, async () => {
@@ -396,6 +438,15 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
         perdidos: docs.resultado.deteccion.perdidos,
         porcentaje_evaluable: docs.resultado.porcentaje_evaluable,
         evaluable: docs.resultado.evaluable.final,
+        notas: resumenNotas(salida),
+        audio: salida.analisis.acustico
+          ? {
+              ataques: salida.analisis.acustico.oidas.length,
+              con_clase: salida.analisis.acustico.oidas.filter((o) => o.clase !== null).length,
+              ruido: salida.analisis.acustico.ruido?.fuente ?? null,
+            }
+          : null,
+        sin_tecla: sinTecla(salida),
       });
       avisar(
         `[${i + 1}/${listas.length}] ${codigo}: ${Math.round(duracion)} s para ${Math.round(salida.duracion_s)} s de video`,

@@ -6,7 +6,12 @@
  */
 import type { Dedo } from "./rasgos.ts";
 import type { IdMano } from "./manos.ts";
-import { teclaBajo, type ModeloTeclado } from "../geometria/teclado.ts";
+import {
+  fueraDelTramo,
+  teclaBajo,
+  type FueraDelTramo,
+  type ModeloTeclado,
+} from "../geometria/teclado.ts";
 
 export interface MuestraAltura {
   t: number;
@@ -69,6 +74,8 @@ export interface EventoVisual {
   profundidad?: number;
   /** Posición del contacto a lo largo de la tecla (0 = borde frontal), o null. */
   zona?: number | null;
+  /** Si la punta se vio pero no cayó en el tramo calibrado: por qué lado se salió. */
+  fuera?: FueraDelTramo | null;
 }
 
 export interface EventoEsperadoDigitacion {
@@ -142,6 +149,7 @@ export function eventosVisuales(
       ocluido: punta === null,
       profundidad,
       zona: tecla?.aLoLargo ?? null,
+      fuera: punta && !tecla ? fueraDelTramo(modelo, punta) : null,
     };
   });
 }

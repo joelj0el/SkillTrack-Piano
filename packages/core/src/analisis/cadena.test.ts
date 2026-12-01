@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { secuencia } from "../audio/sintesis.ts";
+import { secuencia, sumarRuido } from "../audio/sintesis.ts";
 import { secuenciaEscala } from "../ejercicio/escala.ts";
+import type { ResultadoNotaVisual } from "../ejercicio/resultado.ts";
 import { homografia } from "../geometria/homografia.ts";
 import {
   agregarAlBufer,
@@ -9,12 +10,54 @@ import {
   crearAsignador,
   fraccionEvaluable,
   muestrasDelFotograma,
+  resolverNotas,
   type MuestraMano,
+  type ResultadoAcustico,
   type RespuestaAnalisis,
   type Series,
 } from "./cadena.ts";
 
 const manoEn = (x: number, z = 0) => Array.from({ length: 21 }, () => ({ x, y: 0.5, z }));
+
+const visual = (idx: number, vista: boolean): ResultadoNotaVisual => ({
+  idx,
+  mano: "MD",
+  midiEsperado: 60,
+  resultado: vista
+    ? { estado: "detectada", dedo: "indice", t: 0 }
+    : { estado: "no-evaluable", motivo: "sin evento visual" },
+});
+
+const conAudio = (
+  estados: ("correcta" | "incorrecta" | "dudosa" | "faltante")[],
+): ResultadoAcustico => ({
+  ataques: [],
+  oidas: [],
+  tempo: null,
+  fusion: [],
+  ruido: null,
+  separacion_s: 0.06,
+  notas: {
+    extras: [],
+    esperadas: estados.map((estado, t) =>
+      estado === "faltante"
+        ? { estado }
+        : estado === "incorrecta"
+          ? { estado, t, claseOida: 1 }
+          : { estado, t },
+    ),
+  },
+});
+
+const respuesta = (resolucion: RespuestaAnalisis["resolucion"]): RespuestaAnalisis => ({
+  notas: [],
+  visuales: [],
+  acustico: null,
+  resolucion,
+  porMano: null,
+  eventos: [],
+  duracionAnalisisMs: 0,
+});
 
 describe("cadena compartida por la app y el reprocesamiento", () => {
   it("PU-cadena-01: la mano de la izquierda de la imagen es la izquierda, salvo en espejo", () => {
@@ -34,48 +77,45 @@ describe("cadena compartida por la app y el reprocesamiento", () => {
     expect(s.MD?.alturas.indice).toBeCloseTo(0.5, 6);
   });
 
-  it("PU-cadena-03: con audio cuentan las notas oídas; sin audio, las vistas", () => {
-    const visual = (estado: "detectada" | "no-evaluable") =>
-      ({
-        idx: 0,
-        mano: "MD",
-        midiEsperado: 60,
-        resultado:
-          estado === "detectada"
-            ? { estado, dedo: "indice", t: 0 }
-            : { estado, motivo: "sin evento visual" },
-      }) as RespuestaAnalisis["notas"][number];
-    const base = { visuales: [], duracionAnalisisMs: 0, porMano: null, eventos: [] };
-    const sinAudio: RespuestaAnalisis = {
-      ...base,
-      acustico: null,
-      notas: [
-        visual("detectada"),
-        visual("no-evaluable"),
-        visual("detectada"),
-        visual("detectada"),
-      ],
-    };
-    expect(fraccionEvaluable(sinAudio)).toBe(0.75);
-    const conAudio: RespuestaAnalisis = {
-      ...base,
-      notas: [visual("no-evaluable")],
-      acustico: {
-        ataques: [],
-        oidas: [],
-        tempo: null,
-        fusion: [],
-        notas: {
-          extras: [],
-          esperadas: [
-            { estado: "correcta", t: 0 },
-            { estado: "dudosa", t: 1 },
-          ],
-        },
-      },
-    };
-    expect(fraccionEvaluable(conAudio)).toBe(0.5);
-    expect(fraccionEvaluable({ ...base, acustico: null, notas: [] })).toBe(0);
+  it("PU-cadena-03: cuenta cada nota que el audio o la visión resolvieron, con su modalidad", () => {
+    const esperadas = secuenciaEscala("Do mayor", "MD").slice(0, 4);
+    const notas = esperadas.map((n, i) => visual(n.idx, [true, false, true, false][i]!));
+    const acustico = conAudio(["correcta", "incorrecta", "dudosa", "faltante"]);
+    const resolucion = resolverNotas(esperadas, notas, acustico);
+    expect(resolucion.map((r) => r.modalidad)).toEqual(["VA", "A", "V", null]);
+    expect(fraccionEvaluable(respuesta(resolucion))).toBe(0.75);
+    expect(fraccionEvaluable(respuesta([]))).toBe(0);
+  });
+
+  it("PU-cadena-06: con el audio todo dudoso, las notas vistas siguen contando (antes daban 0 %)", () => {
+    const esperadas = secuenciaEscala("Do mayor", "MI");
+    const notas = esperadas.map((n) => visual(n.idx, true));
+    const acustico = conAudio(esperadas.map(() => "dudosa"));
+    const resolucion = resolverNotas(esperadas, notas, acustico);
+    expect(resolucion.every((r) => r.modalidad === "V")).toBe(true);
+    expect(fraccionEvaluable(respuesta(resolucion))).toBe(1);
+    // Sin cámara ni audio resuelto, ninguna nota cuenta.
+    const nada = resolverNotas(
+      esperadas,
+      esperadas.map((n) => visual(n.idx, false)),
+      acustico,
+    );
+    expect(fraccionEvaluable(respuesta(nada))).toBe(0);
+  });
+
+  it("PU-cadena-07: a manos juntas en octava el ataque oído resuelve las dos manos; con otra clase, solo la suya", () => {
+    const juntas = secuenciaEscala("Do mayor", "juntas");
+    const sinVer = juntas.map((n) => visual(n.idx, false));
+    const instantes = juntas.filter((n) => n.mano === "MD").length;
+    const r = resolverNotas(juntas, sinVer, conAudio(new Array(instantes).fill("correcta")));
+    expect(r.every((x) => x.modalidad === "A")).toBe(true);
+    // Si la izquierda tuviera otra clase en ese instante, el sonido no la resuelve.
+    const otraClase = juntas.map((n) =>
+      n.mano === "MI" ? { ...n, claseAltura: (n.claseAltura + 1) % 12 } : n,
+    );
+    const r2 = resolverNotas(otraClase, sinVer, conAudio(new Array(instantes).fill("correcta")));
+    expect(r2.filter((x) => x.mano === "MI").every((x) => x.modalidad === null)).toBe(true);
+    expect(r2.filter((x) => x.mano === "MD").every((x) => x.modalidad === "A")).toBe(true);
   });
 
   it("PU-cadena-04: cada ataque oído conserva su croma y su clase", () => {
@@ -107,6 +147,8 @@ describe("cadena compartida por la app y el reprocesamiento", () => {
         rango: { min: 60, max: 72 },
         esperadas,
         audio: { muestras, tasa, t0: 1 },
+        // Teclado vacío antes de empezar: de él sale el umbral de ruido (PRM-26).
+        ruido: { muestras: new Float32Array(tasa), tasa },
       },
       () => 0,
     );
@@ -115,6 +157,67 @@ describe("cadena compartida por la app y el reprocesamiento", () => {
     expect(primera.t).toBe(acustico!.ataques[0]);
     expect(primera.croma).toHaveLength(12);
     expect(primera.clase).toBe(0);
+  });
+});
+
+describe("ruido de referencia en el análisis (PRM-26 a PRM-28)", () => {
+  const tasa = 22050;
+  const esperadas = secuenciaEscala("Do mayor", "MD").slice(0, 4);
+  const identidad = homografia(
+    [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+    ],
+    [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+    ],
+  );
+  const tocar = (inicio: number) =>
+    sumarRuido(
+      secuencia(
+        esperadas.map((n, i) => ({ midi: n.midi, t: inicio + i * 0.25, amplitud: 0.05 })),
+        inicio + 2,
+        tasa,
+      ),
+      0.001,
+      3,
+    );
+  const analizarCon = (muestras: Float32Array, ruido?: Float32Array) =>
+    analizar(
+      {
+        series: {},
+        calibracion: identidad,
+        rango: { min: 60, max: 84 },
+        esperadas,
+        tempoElegido: 60,
+        audio: { muestras, tasa, t0: 0 },
+        ...(ruido ? { ruido: { muestras: ruido, tasa } } : {}),
+      },
+      () => 0,
+    ).acustico!;
+
+  it("PU-cadena-08: usa el ruido entregado (teclado vacío) y, si no hay, el silencio previo", () => {
+    const conClip = analizarCon(tocar(0.2), sumarRuido(new Float32Array(tasa), 0.001, 9));
+    expect(conClip.ruido?.fuente).toBe("calibracion");
+    expect(conClip.notas.esperadas.map((n) => n.estado)).toEqual(new Array(4).fill("correcta"));
+
+    const conSilencio = analizarCon(tocar(1.2));
+    expect(conSilencio.ruido?.fuente).toBe("previo");
+    expect(conSilencio.notas.esperadas.map((n) => n.estado)).toEqual(new Array(4).fill("correcta"));
+    // Semicorcheas a ♩ = 60: 0,25 s entre notas; PRM-28 da 0,4 × 0,25 s.
+    expect(conSilencio.separacion_s).toBeCloseTo(0.1, 9);
+  });
+
+  it("PU-cadena-09: sin ruido de referencia las notas oídas quedan dudosas, nunca incorrectas", () => {
+    const sinRuido = analizarCon(tocar(0.2));
+    expect(sinRuido.ruido).toBeNull();
+    expect(sinRuido.oidas.every((o) => o.clase === null)).toBe(true);
+    expect(sinRuido.notas.esperadas.some((n) => n.estado === "incorrecta")).toBe(false);
   });
 });
 
@@ -165,6 +268,7 @@ describe("análisis con audio", () => {
       {
         series: {},
         audio: { muestras: senal, tasa, t0: 4 },
+        ruido: { muestras: new Float32Array(tasa), tasa },
         metronomo: "sin",
         tempoElegido: 60,
         calibracion: homografia(

@@ -54,6 +54,7 @@ export async function tomaDeVideoSuelto(o: {
     metronomo: "sin",
     tempo: null,
     tiempos: (await leerCodecs(o.video)).tiempos,
+    ruido: null,
   });
   if (!salida.audio.pista) {
     throw new ErrorVideoSuelto(`${o.video} no tiene audio (${salida.audio.motivo ?? "sin pista"})`);

@@ -29,3 +29,4 @@ export * from "./rasgos/dedos.ts";
 export * from "./rasgos/manos.ts";
 export * from "./rasgos/rasgos.ts";
 export { VERSION_NUCLEO } from "./version.ts";
+export * from "./audio/ruido.ts";
