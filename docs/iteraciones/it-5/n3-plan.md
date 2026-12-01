@@ -84,3 +84,10 @@
   - Tendencia en singular («sube 1 punto») y, en Solicitudes, el monto de la cuenta pendiente en su propia línea (PU-web-26, PA-HU40-09).
   - Registro y pago con el proveedor simulado verificados de punta a punta sin cambios de lógica (PA-HU40-09 y 10, PA-HU39-12 y 13).
   - Verificación: Vitest 84 archivos y 412 casos; pytest de la API 160 y de la investigación 23; E2E completa 69 aprobadas y 2 omitidas (PA-HU40-04, que necesita la pila del banco falso, y PA-HU18-02, que necesita el clip del autor). En la primera E2E completa falló PU-web-10, que comprobaba el texto de partitura pendiente; se actualizó y la segunda corrida completa pasó.
+- Datos reales (rama `it-5/datos-reales`): con las primeras tomas reprocesadas, cuatro correcciones del análisis, registradas con su criterio en [parametros-analisis.md](parametros-analisis.md):
+  - Umbral de energía relativo al ruido de fondo, en lugar del valor fijo (PRM-26 v1, PRM-27 v1).
+  - Cada nota cuenta si la resuelve el audio o la visión, con su modalidad (PRM-16 v2).
+  - Menos ataques de más: separación relativa al tempo, el pico más fuerte y el piso de ruido (PRM-28 v1).
+  - Aviso de calibraciones que no cubren las notas de sus tomas, con las teclas a marcar, en `pnpm calibrar` y en el reporte del reprocesamiento.
+  - Núcleo 0.2.0 y reprocesamiento 1.3.0: las tomas ya procesadas se repiten solas.
+  - Verificación: Vitest 85 archivos y 441 casos; pytest de la API 160 y de la investigación 23; E2E completa 69 aprobadas y 2 omitidas (PA-HU40-04 y PA-HU18-02, como antes).
