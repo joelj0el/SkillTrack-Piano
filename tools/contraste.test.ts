@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PARES, leerTemas, razon, verificar } from "./contraste.ts";
+import { PARES, leerTemas, mezclar, razon, verificar } from "./contraste.ts";
 
 const TOKENS = readFileSync(
   resolve(import.meta.dirname, "../apps/web/src/design/tokens.css"),
@@ -34,5 +34,23 @@ describe("contraste de los tokens", () => {
       expect(PARES.some((p) => p.texto === `--color-${familia}`)).toBe(true);
       expect(PARES.some((p) => p.fondo === `--color-${familia}-fondo`)).toBe(true);
     }
+  });
+
+  it("PU-design-12: el vidrio translúcido se mezcla con cada fondo y cuenta el peor caso", () => {
+    expect(mezclar("rgb(255 255 255 / 0.5)", "#000000")).toBe("#808080");
+    expect(mezclar("#123456", "#ffffff")).toBe("#123456");
+    // El texto, los botones y el precio de las tarjetas de planes se verifican sobre el vidrio.
+    for (const texto of ["--color-texto", "--color-texto-suave", "--color-enlace"]) {
+      expect(PARES.some((p) => p.texto === texto && p.fondo === "--vidrio-fondo")).toBe(true);
+    }
+    expect(
+      PARES.some((p) => p.texto === "--color-borde-control" && p.fondo === "--vidrio-fondo"),
+    ).toBe(true);
+    // Un vidrio casi transparente sobre un fondo oscuro hace fallar el texto oscuro del tema claro.
+    const css = TOKENS.replace(
+      /--vidrio-fondo: rgb([^)]*);/,
+      "--vidrio-fondo: rgb(255 255 255 / 0.02);",
+    ).replace(/--color-fondo-2: #[0-9a-f]+;/, "--color-fondo-2: #000000;");
+    expect(verificar(leerTemas(css)).some((f) => f.fondo === "--vidrio-fondo")).toBe(true);
   });
 });

@@ -880,7 +880,7 @@ button,
   gap: var(--espacio-2);
   min-height: var(--alto-boton);
   padding: var(--espacio-2) var(--espacio-4);
-  border: var(--borde) solid var(--color-boton);
+  border: var(--borde) solid var(--color-borde-boton);
   border-radius: var(--radio-md);
   background: var(--color-boton);
   color: var(--color-sobre-boton);

@@ -35,12 +35,23 @@ const SUPERFICIES = [
   "--color-superficie-2",
 ];
 const FAMILIAS = ["correcto", "nota", "tiempo", "mano", "no-evaluable"];
+/** Superficies translúcidas (vidrio): se mezclan con cada fondo sólido y cuenta el peor caso. */
+const VIDRIOS = ["--vidrio-fondo", "--vidrio-fondo-fuerte"];
+const FONDOS_DEL_VIDRIO = ["--color-fondo", "--color-fondo-medio", "--color-fondo-2"];
 
 export const PARES: Par[] = [
   ...textoSobre("--color-texto", SUPERFICIES),
   ...textoSobre("--color-texto-suave", SUPERFICIES),
   ...textoSobre("--color-enlace", SUPERFICIES),
   ...textoSobre("--color-peligro", SUPERFICIES),
+  // Tarjetas de vidrio (planes, inicio, resultados): texto, precio y botones secundario y de texto.
+  ...textoSobre("--color-texto", VIDRIOS),
+  ...textoSobre("--color-texto-suave", VIDRIOS),
+  ...textoSobre("--color-enlace", VIDRIOS),
+  ...textoSobre("--color-correcto", VIDRIOS),
+  ...componenteSobre("--color-borde-control", VIDRIOS),
+  ...componenteSobre("--color-borde-boton", [...SUPERFICIES, ...VIDRIOS]),
+  ...componenteSobre("--color-foco", VIDRIOS),
   ...textoSobre("--color-sobre-acento", ["--color-acento", "--color-acento-pulsado"]),
   ...textoSobre("--color-sobre-boton", ["--color-boton", "--color-boton-pulsado"]),
   ...textoSobre("--color-lateral-texto", ["--color-lateral"]),
@@ -73,6 +84,22 @@ function luminancia(hex: string): number {
   return 0.2126 * canal((n >> 16) & 255) + 0.7152 * canal((n >> 8) & 255) + 0.0722 * canal(n & 255);
 }
 
+/** Color que se ve: un rgb(r g b / a) translúcido mezclado sobre un fondo sólido (#rrggbb). */
+export function mezclar(color: string, fondo: string): string {
+  const m = /^rgb\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\/\s*([\d.]+)\s*\)$/.exec(color);
+  if (!m) return color;
+  const alfa = Number(m[4]);
+  const n = Number.parseInt(fondo.slice(1), 16);
+  const base = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return (
+    "#" +
+    [1, 2, 3]
+      .map((i) => Math.round(Number(m[i]) * alfa + base[i - 1]! * (1 - alfa)))
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
 export function razon(a: string, b: string): number {
   const [claro, oscuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x) as [number, number];
   return (claro + 0.05) / (oscuro + 0.05);
@@ -83,7 +110,11 @@ function bloque(css: string, selector: string): Record<string, string> {
   if (inicio < 0) throw new Error(`No existe el bloque ${selector}`);
   const cuerpo = css.slice(inicio, css.indexOf("}", inicio));
   return Object.fromEntries(
-    [...cuerpo.matchAll(/(--color-[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1]!, m[2]!]),
+    [
+      ...cuerpo.matchAll(
+        /(--(?:color|vidrio)-[a-z0-9-]+):\s*(#[0-9a-f]{6}|rgb\([\d.\s/]+\))\s*;/gi,
+      ),
+    ].map((m) => [m[1]!, m[2]!]),
   );
 }
 
@@ -98,7 +129,11 @@ export function verificar(temas: Temas): Fallo[] {
   for (const tema of ["claro", "oscuro"] as const) {
     for (const { texto, fondo, minimo } of PARES) {
       const [a, b] = [temas[tema][texto], temas[tema][fondo]];
-      const valor = a && b ? razon(a, b) : 0;
+      // Sobre vidrio, la razón es la peor entre las mezclas con cada fondo sólido.
+      const fondos = b?.startsWith("rgb")
+        ? FONDOS_DEL_VIDRIO.map((f) => temas[tema][f]).map((f) => (f ? mezclar(b, f) : undefined))
+        : [b];
+      const valor = a && fondos.every(Boolean) ? Math.min(...fondos.map((f) => razon(a, f!))) : 0;
       if (valor < minimo) fallos.push({ tema, texto, fondo, razon: valor, minimo });
     }
   }

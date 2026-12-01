@@ -154,6 +154,8 @@
   --color-sobre-acento: #ffffff;
   --color-boton: #0b1f44;
   --color-boton-pulsado: #1e3a8a;
+  /* Contorno del botón principal: lo separa de cualquier superficie, también del vidrio (3:1). */
+  --color-borde-boton: #0b1f44;
   --color-sobre-boton: #ffffff;
   --color-enlace: #1e3a8a;
   --color-foco: #1e3a8a;
@@ -270,6 +272,7 @@
   --color-sobre-acento: #0f172a;
   --color-boton: #4f46e5;
   --color-boton-pulsado: #4338ca;
+  --color-borde-boton: #818cf8;
   --color-sobre-boton: #ffffff;
   --color-enlace: #a5b4fc;
   --color-foco: #a5b4fc;
