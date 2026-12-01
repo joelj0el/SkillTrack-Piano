@@ -52,7 +52,10 @@
   --ancho-lateral-recogido: 4.5rem;
   --ancho-formulario: 26rem;
   --ancho-tarjeta-min: 13rem;
+  /* Área táctil mínima (DS-05): 48 px. Los botones se ven de 44 px (celular) o 40 px (PC) y un
+     recuadro invisible completa el área táctil (ADR-006). */
   --alto-toque: 3rem;
+  --alto-boton: 2.75rem;
   --alto-toque-grande: 3.5rem;
   --alto-tira-teclas: 0.75rem;
   --alto-portada: 15rem;
@@ -97,7 +100,8 @@
   --calor-3: color-mix(in srgb, var(--color-acento) 30%, var(--color-superficie));
   --calor-4: color-mix(in srgb, var(--color-acento) 40%, var(--color-superficie));
 
-  /* Capas. */
+  /* Capas. El control queda sobre sus vecinos para que su área táctil invisible no quede tapada. */
+  --capa-control: 1;
   --capa-barra: 5;
   --capa-practica: 10;
   --capa-conteo: 20;
@@ -228,6 +232,7 @@
     --texto-subtitulo: 1.25rem;
     --texto-titulo: 1.5rem;
     --texto-titulo-grande: 1.75rem;
+    --alto-boton: 2.5rem;
   }
 }
 

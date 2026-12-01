@@ -71,3 +71,34 @@ describe("escala tipográfica (diseño v3, ADR-006)", () => {
     expect(tamanos(TOKENS)["--texto-sm"]).toBe(15);
   });
 });
+
+/** Valor en px de un token de medida en un bloque del CSS. */
+function medida(css: string, token: string): number | undefined {
+  const m = new RegExp(`${token}:\\s*([\\d.]+)rem\\s*;`).exec(css);
+  return m ? Number(m[1]) * 16 : undefined;
+}
+
+/** Cuerpo de la primera regla cuyo selector es exactamente `selector`. */
+function regla(css: string, selector: string): string {
+  const inicio = css.indexOf(`\n${selector} {`);
+  return inicio < 0 ? "" : css.slice(inicio, css.indexOf("}", inicio));
+}
+
+describe("botones (diseño v3, ADR-006)", () => {
+  it("PU-design-10: se ven de 44 px en el celular y de 40 px en PC; el área táctil sigue en 48 px (DS-05)", () => {
+    expect(medida(CELULAR, "--alto-boton")).toBe(44);
+    expect(medida(PC, "--alto-boton")).toBe(40);
+    expect(medida(CELULAR, "--alto-toque")).toBe(48);
+    // Un recuadro invisible agranda el área táctil hasta --alto-toque.
+    const area = regla(BASE, 'button:not([aria-busy="true"])::before,\n.boton-enlace::before');
+    expect(area).toContain("inset: calc((var(--alto-boton) - var(--alto-toque)) / 2);");
+  });
+
+  it("PU-design-11: texto de 15 px en peso 600 y relleno horizontal de 16 px", () => {
+    const boton = regla(BASE, "button,\n.boton-enlace");
+    expect(boton).toContain("min-height: var(--alto-boton);");
+    expect(boton).toContain("font-size: var(--texto-boton);");
+    expect(boton).toContain("font-weight: var(--peso-medio);");
+    expect(boton).toContain("padding: var(--espacio-2) var(--espacio-4);");
+  });
+});

@@ -18,7 +18,8 @@ import {
   IlustracionVacio,
 } from "./ilustraciones.tsx";
 
-type Variante = "primario" | "secundario" | "peligro";
+/** Principal (relleno), secundario (con borde), de texto (sin borde ni fondo) y de peligro. */
+type Variante = "primario" | "secundario" | "texto" | "peligro";
 
 const claseDe = (variante: Variante, extra?: string) =>
   [variante === "primario" ? "" : variante, extra].filter(Boolean).join(" ") || undefined;

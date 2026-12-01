@@ -62,3 +62,37 @@ test("PU-diseno-04: la ventana de planes tiene título, mantiene el foco y se ci
   await expect(page.getByRole("heading", { level: 1, name: "Planes" })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(activos);
 });
+
+test("PU-diseno-05: el botón se ve de 44 px en el celular y de 40 px en PC, y responde en 48 × 48 px", async ({
+  page,
+}) => {
+  for (const [tamano, ancho, alto, visual] of [
+    ["celular", 390, 844, 44],
+    ["PC", 1440, 900, 40],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.goto("/design");
+    const boton = page.getByRole("button", { name: "Abrir diálogo" });
+    await boton.scrollIntoViewIfNeeded();
+    const caja = (await boton.boundingBox())!;
+    expect(Math.round(caja.height), tamano).toBe(visual);
+    // El recuadro invisible (::before) agranda el área táctil a 48 × 48 px.
+    const area = await boton.evaluate((b) => {
+      const a = getComputedStyle(b, "::before");
+      const r = b.getBoundingClientRect();
+      const px = (v: string) => Number.parseFloat(v);
+      return {
+        alto: r.height - px(a.top) - px(a.bottom),
+        ancho: r.width - px(a.left) - px(a.right),
+      };
+    });
+    expect(area.alto).toBeGreaterThanOrEqual(48);
+    expect(area.ancho).toBeGreaterThanOrEqual(48);
+    // Y responde de verdad: un toque por encima del borde visible llega al botón.
+    const blanco = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest("button")?.textContent ?? null,
+      [caja.x + caja.width / 2, caja.y - (48 - visual) / 2 + 0.5],
+    );
+    expect(blanco).toBe("Abrir diálogo");
+  }
+});

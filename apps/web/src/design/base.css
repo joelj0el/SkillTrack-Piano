@@ -676,7 +676,7 @@ a.tarjeta:active {
   }
 
   .barra-acciones button {
-    min-width: var(--alto-toque);
+    min-width: var(--alto-boton);
     padding: var(--espacio-2);
   }
 }
@@ -870,14 +870,15 @@ label.fila > input[type="checkbox"] {
   flex: none;
 }
 
-/* Botones: primario por omisión, secundario y de peligro. */
+/* Botones (ADR-006): principal por omisión, secundario, de texto y de peligro. Se ven de 44 px en
+   el celular y de 40 px en PC; el área táctil llega a 48 px con un recuadro invisible. */
 button,
 .boton-enlace {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--espacio-2);
-  min-height: var(--alto-toque);
+  min-height: var(--alto-boton);
   padding: var(--espacio-2) var(--espacio-4);
   border: var(--borde) solid var(--color-boton);
   border-radius: var(--radio-md);
@@ -885,6 +886,7 @@ button,
   color: var(--color-sobre-boton);
   font-size: var(--texto-boton);
   font-weight: var(--peso-medio);
+  line-height: var(--interlineado-titulo);
   text-decoration: none;
   cursor: pointer;
   transition: transform var(--duracion-corta) var(--curva);
@@ -906,6 +908,33 @@ button.secundario,
   background: var(--color-superficie);
   border-color: var(--color-borde-control);
   color: var(--color-enlace);
+}
+
+button.texto,
+.boton-enlace.texto {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-enlace);
+}
+
+button:not([aria-busy="true"])::before,
+.boton-enlace::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--alto-boton) - var(--alto-toque)) / 2);
+}
+
+/* Ancho completo solo en los formularios del celular; en PC, el botón mide lo que su texto. */
+form > :is(button, .boton-enlace) {
+  justify-self: stretch;
+}
+
+@media (min-width: 48rem) {
+  form > :is(button, .boton-enlace),
+  form .boton-grande {
+    justify-self: start;
+    width: auto;
+  }
 }
 
 button.peligro {
@@ -2242,6 +2271,11 @@ button,
   isolation: isolate;
 }
 
+button,
+.boton-enlace {
+  z-index: var(--capa-control);
+}
+
 button::after,
 .boton-enlace::after,
 .navegacion a::after {
@@ -2689,7 +2723,7 @@ label.fila > input[type="radio"] {
   }
 
   .barra-acciones .boton-enlace {
-    min-width: var(--alto-toque);
+    min-width: var(--alto-boton);
     padding: var(--espacio-2);
   }
 }
