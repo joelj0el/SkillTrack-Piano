@@ -259,7 +259,7 @@ svg {
   justify-content: center;
   gap: var(--espacio-1);
   min-height: var(--alto-pestanas);
-  padding: var(--espacio-1);
+  padding: var(--espacio-1) 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -290,7 +290,6 @@ svg {
 
 .pestanas > :is(a, .pestana-mas)[aria-current="page"] {
   color: var(--color-lateral-texto);
-  font-weight: var(--peso-medio);
 }
 
 /* Pestaña activa: una raya dorada arriba. */
@@ -2332,10 +2331,18 @@ form + .lista {
 }
 
 /* Página pública. */
-.pasos,
-.planes {
+.pasos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--ancho-tarjeta-min), 1fr));
+  gap: var(--separacion-tarjetas);
+  padding: 0;
+  list-style: none;
+}
+
+/* Planes (ADR-006): tarjetas de unos 320 px; tres por fila en PC, apiladas en el celular. */
+.planes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ancho-plan)), 1fr));
   gap: var(--separacion-tarjetas);
   padding: 0;
   list-style: none;
@@ -2928,6 +2935,16 @@ a.tarjeta::after,
 .plan-acciones {
   display: grid;
   gap: var(--espacio-2);
+}
+
+.plan-acciones :is(button, .boton-enlace) {
+  white-space: nowrap;
+}
+
+.plan-periodo {
+  color: var(--color-texto-suave);
+  font-size: var(--texto-cuerpo);
+  font-weight: var(--peso-medio);
 }
 
 fieldset.opciones {

@@ -34,7 +34,16 @@ function TarjetaPlan({ plan, nivel }: { plan: Plan; nivel: "h2" | "h3" }) {
       )}
       <Titulo id={id}>{plan.nombre}</Titulo>
       <p className="suave">{plan.descripcion}</p>
-      <p className="plan-precio">{precioTexto(plan)}</p>
+      <p className="plan-precio">
+        {plan.precio_bs === null ? (
+          "Bs —"
+        ) : (
+          <>
+            Bs {plan.precio_bs.toLocaleString("es-BO", { minimumFractionDigits: 2 })}{" "}
+            <span className="plan-periodo">{PERIODO[plan.periodo]}</span>
+          </>
+        )}
+      </p>
       <ul className="plan-incluye">
         {plan.beneficios.map((b) => (
           <li key={b}>

@@ -170,15 +170,11 @@ export function PanelEstudiante() {
                 frase="La música también se aprende con constancia."
                 accion={
                   proxima ? (
-                    <EnlaceBoton
-                      to={`/practicar/${proxima.id}`}
-                      icono={Play}
-                      className="boton-portada"
-                    >
+                    <EnlaceBoton to={`/practicar/${proxima.id}`} icono={Play}>
                       Continuar práctica
                     </EnlaceBoton>
                   ) : (
-                    <EnlaceBoton to="/catalogo" icono={BookOpen} className="boton-portada">
+                    <EnlaceBoton to="/catalogo" icono={BookOpen}>
                       Ver ejercicios
                     </EnlaceBoton>
                   )
@@ -285,7 +281,7 @@ export function PanelDocente() {
               <Saludo
                 frase="Acompaña la práctica de tus estudiantes, intento a intento."
                 accion={
-                  <EnlaceBoton to="/estudiantes" icono={GraduationCap} className="boton-portada">
+                  <EnlaceBoton to="/estudiantes" icono={GraduationCap}>
                     Ver mis estudiantes
                   </EnlaceBoton>
                 }
