@@ -122,9 +122,37 @@ test("PU-diseno-06: en PC el contenido llega a 1280 px y usa columnas; en el cel
   });
   expect(r.status()).toBe(200);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Sin la animación de entrada de la lista, que desplaza las filas mientras aparecen.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/estudiantes");
   const filas = page.locator("main .lista > li");
   await expect(filas.first()).toBeVisible();
   const [a, b] = [(await filas.nth(0).boundingBox())!, (await filas.nth(1).boundingBox())!];
   expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+});
+
+test("PU-diseno-07: el inicio empieza con un saludo de una línea y enseguida el tablero del rol", async ({
+  page,
+}) => {
+  const r = await page.request.post("/api/auth/login", {
+    data: { usuario: "estudiante.demo", clave: CLAVE_DEMO },
+    headers: { "x-skilltrack-csrf": "1" },
+  });
+  expect(r.status()).toBe(200);
+  for (const [ancho, alto, ilustracion] of [
+    [390, 844, false],
+    [1440, 900, true],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.goto("/inicio");
+    const saludo = page.getByRole("heading", { level: 1, name: /^¡Hola, / });
+    await expect(saludo).toBeVisible();
+    const tamano = await saludo.evaluate((h) => Number.parseFloat(getComputedStyle(h).fontSize));
+    expect(tamano).toBeLessThanOrEqual(20);
+    // El tablero empieza enseguida: el resumen queda en la primera pantalla, cerca del saludo.
+    const resumen = (await page.getByRole("region", { name: "Resumen" }).boundingBox())!;
+    const titulo = (await saludo.boundingBox())!;
+    expect(resumen.y - (titulo.y + titulo.height)).toBeLessThan(120);
+    await expect(page.locator(".saludo-ilustracion")).toBeVisible({ visible: ilustracion });
+  }
 });

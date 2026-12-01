@@ -131,7 +131,10 @@ describe("diseño v2: inicio público, panel y menú", () => {
     });
     abrir("/");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "¡Hola, Ana!" })).toBeDefined();
+    const saludo = await screen.findByRole("heading", { level: 1, name: "¡Hola, Ana!" });
+    // Diseño v3: saludo compacto en una línea, sin el bloque grande con el teclado.
+    expect(saludo.closest(".saludo")).not.toBeNull();
+    expect(document.querySelector(".portada, .teclado-perspectiva")).toBeNull();
     const resumen = screen.getByRole("region", { name: "Resumen" });
     expect(within(resumen).getByText("2 de 3")).toBeDefined();
     expect(resumen.querySelector('[data-resumen="pendientes"]')?.textContent).toMatch(/1/);

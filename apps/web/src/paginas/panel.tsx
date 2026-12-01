@@ -27,7 +27,7 @@ import { Cargado, NOMBRE_MANOS, fechaLegible, useCarga } from "../componentes.ts
 import { NOMBRE_NIVEL, NOMBRE_VARIABLE } from "../captura/resultados.ts";
 import { useSesion } from "../sesion.tsx";
 import { EnlaceBoton, EstadoVista } from "../ui/base.tsx";
-import { Portada, SeccionCabecera, TarjetaResumen } from "../ui/portada.tsx";
+import { Saludo as SaludoCompacto, SeccionCabecera, TarjetaResumen } from "../ui/portada.tsx";
 import { serieSemanal } from "../graficos/datos.ts";
 import { MiniTendencia } from "../graficos/graficos.tsx";
 import { intentosDelEstudiante } from "../graficos/intentos.ts";
@@ -83,7 +83,7 @@ export const primerNombre = (nombre: string) =>
 function Saludo({ frase, accion }: { frase: string; accion: ReactNode }) {
   const { estado } = useSesion();
   const nombre = estado.tipo === "activo" ? primerNombre(estado.usuario.nombre_visible) : "";
-  return <Portada titulo={`¡Hola, ${nombre}!`} frase={<p>{frase}</p>} accion={accion} />;
+  return <SaludoCompacto titulo={`¡Hola, ${nombre}!`} frase={frase} accion={accion} />;
 }
 
 function UltimaCalificacion({

@@ -2535,6 +2535,50 @@ button::after,
   transition: opacity var(--duracion-corta) var(--curva);
 }
 
+/* Saludo del inicio (ADR-006): una línea compacta; la ilustración pequeña, solo en PC. */
+.saludo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-4);
+  margin-bottom: var(--espacio-6);
+}
+
+.saludo h1 {
+  font-size: var(--texto-saludo);
+  font-weight: var(--peso-fuerte);
+}
+
+.saludo-texto {
+  flex: 1 1 14rem;
+}
+
+.saludo-frase {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-size: var(--texto-secundario);
+}
+
+.saludo-ilustracion {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .saludo-ilustracion {
+    display: inline-grid;
+    place-items: center;
+    width: var(--tamano-insignia);
+    height: var(--tamano-insignia);
+    border-radius: var(--radio-md);
+    background: var(--color-superficie-2);
+  }
+
+  .saludo-ilustracion svg {
+    width: var(--tamano-icono-grande);
+    height: var(--tamano-icono-grande);
+  }
+}
+
 /* Tarjetas: se elevan un poco; la sombra mayor aparece por opacidad. */
 a.tarjeta,
 .tarjeta-resumen,
