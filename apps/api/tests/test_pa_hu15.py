@@ -153,3 +153,54 @@ def test_pu_analytics_04_mi_progreso_no_falla_con_intentos_evaluados_sin_calific
         {"id": e.estudiante_a.id},
     ).scalars()
     assert list(tipos) == [None, None, "array"]
+
+
+def test_pu_analytics_05_mi_grupo_filtra_por_ejercicio_sus_ultimos_n_intentos(
+    cliente: TestClient, db: Session
+):
+    e = escenario.crear(db)
+    versiones = db.execute(
+        text(
+            "SELECT v.id, e.codigo FROM app.version_ejercicio v "
+            "JOIN app.ejercicio e ON e.id = v.ejercicio_id ORDER BY e.codigo, v.id"
+        )
+    ).all()
+    (v1, c1), (v2, c2) = versiones[0], next(f for f in versiones if f[1] != versiones[0][1])
+    guardar(
+        cliente,
+        e.estudiante_a,
+        "2026-11-03T15:00:00Z",
+        indicadores=["IND-A1"],
+        version_ejercicio_id=v1,
+    )
+    guardar(
+        cliente,
+        e.estudiante_a,
+        "2026-11-04T15:00:00Z",
+        indicadores=["IND-B1"],
+        version_ejercicio_id=v2,
+    )
+    guardar(
+        cliente, e.estudiante_a, "2026-11-05T15:00:00Z", indicadores=[], version_ejercicio_id=v2
+    )
+
+    docente = como(cliente, e.docente_a)
+    (solo1,) = docente.get("/api/tableros/mi-grupo", params={"ejercicio": c1}).json()["estudiantes"]
+    assert solo1["intentos_considerados"] == 1
+    assert [x["clase"] for x in solo1["errores"]] == ["ER-A"]
+    # Los últimos N se cuentan dentro del ejercicio: con N = 1, el intento más reciente de c2.
+    r = docente.get("/api/tableros/mi-grupo", params={"ejercicio": c2, "ultimos": 1})
+    (solo2,) = r.json()["estudiantes"]
+    assert (solo2["intentos_considerados"], solo2["errores"]) == (1, [])
+    # Un ejercicio sin intentos deja al estudiante en el grupo, sin errores.
+    (vacio,) = docente.get("/api/tableros/mi-grupo", params={"ejercicio": "EJ-99"}).json()[
+        "estudiantes"
+    ]
+    assert (vacio["intentos_considerados"], vacio["errores"]) == (0, [])
+    assert docente.get("/api/tableros/mi-grupo", params={"ejercicio": "x"}).status_code == 422
+    # Docente ajeno: su grupo sigue vacío; estudiante: 403.
+    for ajeno in (e.docente_a2, e.docente_b):
+        r = como(cliente, ajeno).get("/api/tableros/mi-grupo", params={"ejercicio": c1})
+        assert r.json()["estudiantes"] == []
+    r = como(cliente, e.estudiante_a).get("/api/tableros/mi-grupo", params={"ejercicio": c1})
+    assert r.status_code == 403
