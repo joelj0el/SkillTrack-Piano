@@ -54,7 +54,8 @@ class Intento(Base):
     pct_digitacion_correcta: Mapped[float | None] = mapped_column(Float)
     secuencia_esperada: Mapped[str] = mapped_column(String(12), server_default="provisional")
     eventos: Mapped[list[dict]] = mapped_column(JSONB)
-    calificacion: Mapped[list[dict] | None] = mapped_column(JSONB)
+    # Sin calificación es NULL de SQL: el JSON null rompería jsonb_array_elements en las vistas.
+    calificacion: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True))
     indicadores_deficientes: Mapped[list[str] | None] = mapped_column(ARRAY(String(8)))
 
 

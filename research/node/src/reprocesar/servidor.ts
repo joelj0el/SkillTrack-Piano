@@ -20,9 +20,6 @@ const TIPOS: Record<string, string> = {
   ".task": "application/octet-stream",
 };
 
-// El núcleo usa propiedades de parámetro: hace falta el modo que Node admite y sus tipos omiten.
-const TRANSFORMAR = { mode: "transform" } as unknown as { mode: "strip" };
-
 function responder(res: ServerResponse, estado: number, tipo: string, cuerpo: string | Buffer) {
   res.writeHead(estado, { "content-type": tipo });
   res.end(cuerpo);
@@ -62,7 +59,7 @@ export function crearServidorReproceso(): ServidorReproceso {
       const archivo = relativa.endsWith(".test.ts") ? null : dentroDe(NUCLEO, relativa);
       if (!archivo || extname(archivo) !== ".ts") return noEncontrado(res);
       if (!nucleo.has(archivo)) {
-        nucleo.set(archivo, stripTypeScriptTypes(await readFile(archivo, "utf8"), TRANSFORMAR));
+        nucleo.set(archivo, stripTypeScriptTypes(await readFile(archivo, "utf8")));
       }
       responder(res, 200, JS, nucleo.get(archivo)!);
     } else if (ruta.startsWith("/mediapipe/")) {

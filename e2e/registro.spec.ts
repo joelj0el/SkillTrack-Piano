@@ -114,6 +114,10 @@ test("PA-HU40-09: elegir plan → registrarse → pagar (simulado) → activar �
     const cuenta = super_.locator(`[data-cuenta="${institucion}"]`);
     await expect(cuenta).toContainText(`${usuario}@ejemplo.org`);
     await expect(cuenta).toContainText("QR generado");
+    // El monto va en su propia línea, no pegado al teléfono.
+    await expect(
+      cuenta.locator("div", { hasText: /^Monto: Bs 75,00 · QR generado$/ }),
+    ).toBeVisible();
     await sinErroresGraves(super_);
     await cuenta.getByRole("button", { name: `Activar el plan de ${institucion}` }).click();
     await expect(cuenta).toHaveCount(0);

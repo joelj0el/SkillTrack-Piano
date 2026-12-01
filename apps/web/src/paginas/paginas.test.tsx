@@ -176,16 +176,46 @@ describe("detalle del ejercicio", () => {
     expect(screen.getAllByRole("img", { name: /: pendiente$/ })).toHaveLength(3);
   });
 
-  it("PU-web-15: sin transcripción, la partitura y la digitación quedan como pendientes", async () => {
+  it("PU-web-15: sin partitura importada se dibuja la escala del catálogo; la digitación queda pendiente", async () => {
     servidor({
       "/api/auth/me": { estado: 200, cuerpo: usuario("estudiante") },
       "/api/catalogo/ejercicios/EJ-01": { estado: 200, cuerpo: ejercicio({}) },
     });
     abrir("/catalogo/EJ-01");
 
-    expect(await screen.findByText(/Partitura pendiente de transcripción/)).toBeDefined();
+    const partitura = await screen.findByRole("img", { name: /Partitura de Escala de Do mayor/ });
+    expect(partitura.getAttribute("data-secuencia")).toBe("provisional");
+    // Escala de 2 octavas, subida y bajada (29 notas por mano), a manos juntas.
+    expect(partitura.querySelectorAll("[data-nota]")).toHaveLength(58);
+    expect(partitura.querySelector('[data-nota="Do4"]')).not.toBeNull();
+    expect(screen.getByText(/Escala generada a partir del catálogo/)).toBeDefined();
     expect(screen.getByText("Digitación pendiente de transcripción.")).toBeDefined();
-    expect(screen.queryByRole("img", { name: /Partitura de/ })).toBeNull();
+    expect(screen.queryByText(/Partitura pendiente de transcripción/)).toBeNull();
+  });
+
+  it("PU-web-53: con las notas transcritas y sin SVG, la partitura se dibuja con la digitación", async () => {
+    servidor({
+      "/api/auth/me": { estado: 200, cuerpo: usuario("docente") },
+      "/api/catalogo/ejercicios/EJ-01": {
+        estado: 200,
+        cuerpo: ejercicio({
+          transcripcion: "importada",
+          eventos_esperados: [
+            { idx: 0, tiempo_beats: 0, mano: "MD", dedo: 1, clase_altura: 0, midi: 60 },
+            { idx: 1, tiempo_beats: 0.25, mano: "MD", dedo: 2, clase_altura: 2, midi: 62 },
+          ],
+        }),
+      },
+    });
+    abrir("/catalogo/EJ-01");
+
+    const partitura = await screen.findByRole("img", { name: /con la digitación/ });
+    expect(partitura.getAttribute("data-secuencia")).toBe("partitura");
+    expect([...partitura.querySelectorAll(".pentagrama-dedo")].map((d) => d.textContent)).toEqual([
+      "1",
+      "2",
+    ]);
+    expect(screen.queryByText(/Escala generada/)).toBeNull();
   });
 });
 

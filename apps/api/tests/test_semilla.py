@@ -1,12 +1,18 @@
 from datetime import date
 
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.modules.attempts.models import Intento
 from app.modules.identity.models import Usuario
-from app.semilla import MARCA_DEMO, sembrar, sembrar_intentos_demo, sembrar_planes
+from app.semilla import (
+    MARCA_DEMO,
+    sembrar,
+    sembrar_intentos_demo,
+    sembrar_planes,
+    sembrar_superadmin,
+)
 from tests.conftest import Reloj
 
 
@@ -56,15 +62,41 @@ def test_pu_api_11_la_semilla_agrega_intentos_de_demostracion_marcados_en_varias
     assert {i.version_nucleo for i in intentos} == {MARCA_DEMO}
     assert not any(i.cuenta_para_tarea for i in intentos)
 
-    ana = db.scalars(select(Usuario).where(Usuario.username == "estudiante.demo")).one()
-    assert {i.estudiante_id for i in intentos} == {ana.id}
-    semanas = como_con(cliente, ana).get("/api/tableros/mi-progreso").json()["semanas"]
-    assert len({s["semana"] for s in semanas}) >= 4
+    # Los tres estudiantes demo tienen intentos: los dos grupos y las tres fichas tienen gráficos.
+    estudiantes = {
+        u: db.scalars(select(Usuario).where(Usuario.username == u)).one()
+        for u in ("estudiante.demo", "estudiante2.demo", "estudiante3.demo")
+    }
+    assert {i.estudiante_id for i in intentos} == {e.id for e in estudiantes.values()}
+    for estudiante in estudiantes.values():
+        semanas = como_con(cliente, estudiante).get("/api/tableros/mi-progreso").json()["semanas"]
+        assert len({s["semana"] for s in semanas}) >= 4
 
-    docente = db.scalars(select(Usuario).where(Usuario.username == "docente.demo")).one()
-    grupo = como_con(cliente, docente).get("/api/tableros/mi-grupo").json()
-    fila = next(e for e in grupo["estudiantes"] if e["estudiante_id"] == ana.id)
-    assert fila["intentos_considerados"] == 10
+    for docente, alumnos in (
+        ("docente.demo", ("estudiante.demo", "estudiante2.demo")),
+        ("docente2.demo", ("estudiante3.demo",)),
+    ):
+        usuario = db.scalars(select(Usuario).where(Usuario.username == docente)).one()
+        grupo = como_con(cliente, usuario).get("/api/tableros/mi-grupo").json()
+        considerados = {
+            e["estudiante_id"]: e["intentos_considerados"] for e in grupo["estudiantes"]
+        }
+        assert considerados == {estudiantes[a].id: 10 for a in alumnos}
+
+
+def test_pu_api_13_la_semilla_crea_al_superadmin_aunque_la_demostracion_ya_existiera(
+    db: Session, reloj: Reloj
+):
+    hoy = date(2026, 11, 10)
+    sembrar(db, "clave-demo-larga", hoy)
+    # Base de una versión anterior: la demostración existe, pero sin superadministrador.
+    db.execute(delete(Usuario).where(Usuario.superadmin))
+    db.commit()
+    assert sembrar(db, "clave-demo-larga", hoy) is False
+    assert db.scalars(select(Usuario.username).where(Usuario.superadmin)).all() == [
+        "superadmin.demo"
+    ]
+    assert sembrar_superadmin(db, "clave-demo-larga") is False
 
 
 def test_pu_api_12_la_semilla_carga_los_planes_sin_precios_ni_limites_inventados(

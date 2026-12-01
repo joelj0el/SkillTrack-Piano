@@ -1153,6 +1153,56 @@ details > summary::-webkit-details-marker {
   font-weight: var(--peso-fuerte);
 }
 
+/* Partitura dibujada desde el catálogo: tamaño natural, con desplazamiento horizontal. */
+.partitura-figura {
+  margin: 0;
+}
+
+.partitura svg.pentagrama {
+  width: auto;
+  max-width: none;
+}
+
+.pentagrama-linea,
+.pentagrama-plica {
+  stroke: currentColor;
+  stroke-width: var(--borde);
+}
+
+.pentagrama-clave {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--borde-foco);
+  stroke-linecap: round;
+}
+
+.partitura .pentagrama-relleno {
+  fill: currentColor;
+  stroke: none;
+}
+
+.pentagrama-compas,
+.pentagrama-alteracion,
+.pentagrama-dedo {
+  fill: currentColor;
+  font-family: var(--fuente-texto);
+}
+
+.pentagrama-compas {
+  font-size: var(--texto-lg);
+  font-weight: var(--peso-fuerte);
+}
+
+.pentagrama-alteracion {
+  font-size: var(--texto-md);
+}
+
+.pentagrama-dedo {
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-fuerte);
+  text-anchor: middle;
+}
+
 .digitacion {
   display: flex;
   flex-wrap: wrap;

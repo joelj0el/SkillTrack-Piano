@@ -95,7 +95,6 @@ async function reprocesar(carpeta: string): Promise<string> {
   const { stdout } = await correr(
     process.execPath,
     [
-      "--experimental-transform-types",
       "--disable-warning=ExperimentalWarning",
       "research/node/src/reprocesar/cli.ts",
       "--sesion",

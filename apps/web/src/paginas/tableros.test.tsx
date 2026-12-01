@@ -34,6 +34,8 @@ describe("tableros (HU-15)", () => {
     ]);
     expect(tendencia(70, 90)).toBe("baja 20 puntos");
     expect(tendencia(92.5, 90)).toBe("sube 2.5 puntos");
+    expect(tendencia(91, 90)).toBe("sube 1 punto");
+    expect(tendencia(89, 90)).toBe("baja 1 punto");
     expect(tendencia(90, 90)).toBe("igual que la semana anterior");
     expect(tendencia(90, undefined)).toBeNull();
   });

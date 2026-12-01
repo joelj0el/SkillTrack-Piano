@@ -586,16 +586,16 @@ function CuentasPendientes() {
                   <span className="tarjeta-titulo">
                     {c.institucion} · {c.plan}
                   </span>
-                  <span className="suave">
+                  <div className="suave">
                     {fechaLegible(c.creada_en)} · {c.nombre} ({c.usuario})
                     {c.correo && ` · ${c.correo}`}
                     {c.telefono && ` · ${c.telefono}`}
-                  </span>
-                  <span>
+                  </div>
+                  <div>
                     Monto: {montoTexto(c.monto_bs)}
                     {c.codigo_convenio && ` · convenio ${c.codigo_convenio}`}
                     {c.qr_generado ? " · QR generado" : " · sin QR"}
-                  </span>
+                  </div>
                   <div className="tarjeta-pie">
                     <Boton
                       icono={BadgeCheck}
