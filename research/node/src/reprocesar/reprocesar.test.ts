@@ -92,7 +92,7 @@ function falso(opciones: {
   return { procesador, procesadas, pedidos };
 }
 
-async function crearToma(codigo: string, evaluable = "si"): Promise<void> {
+async function crearToma(codigo: string, evaluable = "si", ejercicio = "EJ-01"): Promise<void> {
   const ruta = join(carpeta, `PAQ-${codigo}`);
   await mkdir(ruta);
   await copyFile(CLIP, join(ruta, "video.mp4"));
@@ -103,7 +103,7 @@ async function crearToma(codigo: string, evaluable = "si"): Promise<void> {
     origen: "real",
     campos: { instrumento: "digital", hora: "18:00", evaluable, tempo: "60" },
     video: { archivo: "video.mp4", sha256: sha(video) },
-    versiones: { ejercicio: "EJ-01@1" },
+    versiones: { ejercicio: `${ejercicio}@1` },
   })}\n`;
   await writeFile(join(ruta, "meta.json"), meta);
   await writeFile(join(ruta, "sha256.txt"), `${sha(video)}  video.mp4\n${sha(meta)}  meta.json\n`);
@@ -115,7 +115,12 @@ async function crearToma(codigo: string, evaluable = "si"): Promise<void> {
   );
 }
 
-async function calibrar(tomas: string[], ancho = 640, alto = 400): Promise<void> {
+async function calibrar(
+  tomas: string[],
+  ancho = 640,
+  alto = 400,
+  rango = { min: 48, max: 84 },
+): Promise<void> {
   const punto = { x: 1, y: 2 };
   await writeFile(
     join(carpeta, "calibracion-2026-11-09-digital-1.json"),
@@ -131,7 +136,7 @@ async function calibrar(tomas: string[], ancho = 640, alto = 400): Promise<void>
         alto,
       },
       tiempo_fotograma_s: 0,
-      rango: { min: 48, max: 84 },
+      rango,
       toques: {
         frenteIzquierda: punto,
         frenteDerecha: punto,
@@ -501,6 +506,11 @@ describe("diagnóstico de las tomas reales (PRM-16 v2, PRM-26)", () => {
         ...r,
         modalidad: i < 2 ? ("VA" as const) : r.modalidad,
       })),
+      visuales: [
+        { mano: "MD", dedo: "indice", t: 1, midi: null, ocluido: false, fuera: "agudas" },
+        { mano: "MD", dedo: "medio", t: 2, midi: null, ocluido: false, fuera: "agudas" },
+        { mano: "MD", dedo: "pulgar", t: 3, midi: null, ocluido: false, fuera: "delante" },
+      ],
       acustico: {
         ataques: oidas.map((o) => o.t),
         oidas,
@@ -547,5 +557,36 @@ describe("diagnóstico de las tomas reales (PRM-16 v2, PRM-26)", () => {
     const g = falso({});
     await reprocesar({ carpeta, procesador: g.procesador, solo: A });
     expect(g.pedidos[0]!.ruido).toBe(join(carpeta, "calibracion", "CAL-digital-1.mp4"));
+  });
+
+  it("PU-research-96: si la calibración no cubre las notas de la toma, lo informa con las teclas a marcar", async () => {
+    const D = "D02-EJ02-MD-60-R1";
+    await crearToma(D, "si", "EJ-02");
+    await calibrar([D]);
+    const r = await reprocesar({ carpeta, procesador: falso({}).procesador });
+    // Fa mayor, mano derecha: Fa4 (65) a Fa6 (89); lo calibrado llega a Do6 (84).
+    expect(r.rango_insuficiente).toEqual([
+      {
+        codigo: D,
+        calibrado: { min: 48, max: 84 },
+        necesario: { min: 65, max: 89 },
+        marcar: expect.stringMatching(/grave en Do3 \(MIDI 48\).*aguda en Fa6 \(MIDI 89\)/),
+      },
+    ]);
+    // Se procesa igual: el aviso no bloquea.
+    expect(r.procesadas.map((p) => p.codigo)).toEqual([D]);
+    const reporte = JSON.parse(readFileSync(join(carpeta, "reporte-reproceso.json"), "utf8"));
+    expect(reporte.rango_insuficiente).toHaveLength(1);
+  });
+
+  it("PU-research-97: cuenta los eventos sin tecla por el lado por el que se salen del tramo", async () => {
+    await crearToma(A);
+    await calibrar([A]);
+    const r = await reprocesar({
+      carpeta,
+      procesador: falso({ salida: conAudioDudoso }).procesador,
+    });
+    expect(r.rango_insuficiente).toEqual([]);
+    expect(r.procesadas[0]!.sin_tecla).toEqual({ graves: 0, agudas: 2, delante: 1 });
   });
 });

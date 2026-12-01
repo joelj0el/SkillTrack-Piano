@@ -17,6 +17,8 @@ import {
   guardarCalibracion,
   leerCalibracion,
   previsualizar,
+  rangosPorEjercicio,
+  revisarCalibraciones,
 } from "./calibracion.ts";
 import { crearServidor } from "./servidor.ts";
 import {
@@ -321,5 +323,50 @@ describe("herramienta local", () => {
         .end();
     });
     expect(estado).toBe(403);
+  });
+});
+
+describe("rango de la calibración frente a los ejercicios (avisos)", () => {
+  it("PU-research-98: si el rango no alcanza, dice qué teclas marcar y para qué ejercicio y mano", async () => {
+    await expect(
+      guardarCalibracion(carpetaDeSesion(), { ...ENTRADA, rango: { min: 60, max: 72 } }, AHORA),
+    ).rejects.toThrow(
+      /cubre Do4–Do5 y hacen falta Do4–Do6.*grave en Do4 \(MIDI 60\).*aguda en Do6 \(MIDI 84\).*EJ-01 MD: Do4–Do6/,
+    );
+  });
+
+  it("PU-research-99: al abrir la sesión avisa de una calibración guardada que no cubre sus tomas", async () => {
+    const carpeta = carpetaDeSesion();
+    await guardarCalibracion(carpeta, ENTRADA, AHORA);
+    expect(await revisarCalibraciones(carpeta)).toEqual([]);
+    // Con una partitura importada que sube hasta Mi6, lo calibrado (hasta Do6) ya no alcanza.
+    const catalogo = [
+      {
+        codigo: "EJ-01",
+        tonalidad: "Do mayor",
+        version_vigente: {
+          version: 2,
+          eventos_esperados: [
+            { idx: 0, tiempo_beats: 0, mano: "MD", dedo: 1, clase_altura: 0, midi: 60 },
+            { idx: 1, tiempo_beats: 0.25, mano: "MD", dedo: 3, clase_altura: 4, midi: 88 },
+          ],
+        },
+      },
+    ] as never;
+    const avisos = await revisarCalibraciones(carpeta, catalogo);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatch(
+      /^calibracion-2026-11-09-digital-1\.json: .*aguda en Mi6 \(MIDI 88\)/,
+    );
+  });
+
+  it("PU-calibracion-01: el rango de cada ejercicio y mano se nombra por sus blancas extremas", () => {
+    expect(
+      rangosPorEjercicio([
+        toma("A", "digital", null),
+        { ...toma("B", "digital", null), ejercicio: "EJ-02" },
+        { ...toma("C", "digital", null), manos: "juntas" },
+      ]),
+    ).toEqual(["EJ-01 MD: Do4–Do6", "EJ-01 a manos juntas: Do3–Do6", "EJ-02 MD: Fa4–Fa6"]);
   });
 });

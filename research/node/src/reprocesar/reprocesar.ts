@@ -13,6 +13,7 @@ import {
   MINIMO_EVALUABLE,
   VERSION_NUCLEO,
   fraccionEvaluable,
+  rangoDe,
   type NotaEsperada,
   type RespuestaAnalisis,
 } from "@skilltrack/core";
@@ -20,8 +21,10 @@ import { leerCalibracion } from "../calibrar/calibracion.ts";
 import {
   asociarTomas,
   esperadasDe,
+  faltaDeRango,
   leerSesion,
   type EsperadasDeToma,
+  type FaltaDeRango,
   type TomaSesion,
 } from "../calibrar/sesion.ts";
 import { PaqueteRechazado, verificarPaquete } from "../ingesta/paquetes.ts";
@@ -96,7 +99,11 @@ export interface ReporteReproceso {
     notas: { esperadas: number; A: number; V: number; VA: number; ninguna: number };
     /** Ataques oídos y cuántos con clase; null sin pista de audio. */
     audio: { ataques: number; con_clase: number; ruido: "calibracion" | "previo" | null } | null;
+    /** Eventos visuales sin tecla, por el lado por el que se salieron del tramo calibrado. */
+    sin_tecla: { graves: number; agudas: number; delante: number };
   }[];
+  /** Tomas cuya calibración no cubre las notas que se esperan: se procesan, pero se avisa. */
+  rango_insuficiente: ({ codigo: string } & Omit<FaltaDeRango, "faltan">)[];
   ya_hechas: string[];
   no_decodificables: {
     codigo: string;
@@ -269,6 +276,12 @@ function resumenNotas(s: SalidaProceso): ReporteReproceso["procesadas"][number][
   return cuenta;
 }
 
+function sinTecla(s: SalidaProceso): ReporteReproceso["procesadas"][number]["sin_tecla"] {
+  const cuenta = { graves: 0, agudas: 0, delante: 0 };
+  for (const v of s.analisis.visuales) if (v.fuera) cuenta[v.fuera]++;
+  return cuenta;
+}
+
 async function actualizarEvaluable(
   base: Base,
   codigo: string,
@@ -311,6 +324,7 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
   const avisar = op.avisar ?? (() => {});
   const reporte: ReporteReproceso = {
     procesadas: [],
+    rango_insuficiente: [],
     ya_hechas: [],
     no_decodificables: [],
     sin_calibracion: [],
@@ -387,6 +401,17 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
     try {
       const esperadas = esperadasDe(p.toma, op.catalogo);
       if (!esperadas) throw new ErrorReproceso(`Ejercicio desconocido: ${p.toma.ejercicio}`);
+      const falta = esperadas.esperadas.length
+        ? faltaDeRango(calibracion.rango, rangoDe(esperadas.esperadas))
+        : null;
+      if (falta) {
+        reporte.rango_insuficiente.push({
+          codigo,
+          calibrado: falta.calibrado,
+          necesario: falta.necesario,
+          marcar: falta.marcar,
+        });
+      }
       const clipCalibracion = join(carpeta, "calibracion", calibracion.video.archivo);
       const salida = await procesador.procesar(join(p.ruta, p.meta.video.archivo), {
         homografia: calibracion.homografia,
@@ -421,6 +446,7 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
               ruido: salida.analisis.acustico.ruido?.fuente ?? null,
             }
           : null,
+        sin_tecla: sinTecla(salida),
       });
       avisar(
         `[${i + 1}/${listas.length}] ${codigo}: ${Math.round(duracion)} s para ${Math.round(salida.duracion_s)} s de video`,
