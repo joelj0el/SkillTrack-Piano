@@ -25,6 +25,7 @@ test("PA-HU39-12: el superadministrador gestiona planes y la ventana de inicio l
   test.setTimeout(120_000);
   const nombre = unico("Plan").slice(0, 40);
   await entrar(page, "superadmin.demo", CLAVE_DEMO);
+  await page.goto("/admin/planes");
   await expect(page.getByRole("heading", { level: 1, name: "Planes y convenios" })).toBeVisible();
   // Los planes de la semilla no tienen precio ni límites: se muestran como "—".
   await expect(page.locator("[data-plan=Institución]")).toContainText("Bs —");

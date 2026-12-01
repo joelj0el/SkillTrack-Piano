@@ -8,6 +8,7 @@ import {
   FlaskConical,
   GraduationCap,
   House,
+  LayoutDashboard,
   Inbox,
   TableProperties,
   UserRound,
@@ -74,6 +75,12 @@ export function destinosDe(usuario: UsuarioActual): Destino[] {
       icono: UsersRound,
     },
     r.has("admin_inst") && { a: "/mi-plan", texto: "Mi plan", corto: "Plan", icono: CreditCard },
+    usuario.superadmin && {
+      a: "/admin",
+      texto: conInicio ? "Administración" : "Inicio",
+      corto: conInicio ? "Administración" : "Inicio",
+      icono: LayoutDashboard,
+    },
     usuario.superadmin && {
       a: "/admin/planes",
       texto: "Planes y convenios",

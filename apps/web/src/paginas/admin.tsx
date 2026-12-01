@@ -1,16 +1,26 @@
 import {
   Asignacion,
   ClaveRestablecida,
+  MiPlan,
   UsuarioCreado,
   UsuarioListado,
 } from "@skilltrack/contracts";
-import { KeyRound, Link2Off, UserPlus, UsersRound } from "lucide-react";
+import {
+  GraduationCap,
+  KeyRound,
+  Link2,
+  Link2Off,
+  UserPlus,
+  UserRoundX,
+  UsersRound,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { ErrorApi, pedir } from "../api.ts";
 import { Cargado, fechaLegible, useCarga } from "../componentes.tsx";
 import { useSesion } from "../sesion.tsx";
 import { Boton, PaginaCabecera, useAviso } from "../ui/base.tsx";
+import { TarjetaResumen } from "../ui/portada.tsx";
 
 const NOMBRE_ROL = {
   admin_inst: "Administrador",
@@ -58,6 +68,7 @@ export function Usuarios() {
       Promise.all([
         pedir("GET", `${base}/usuarios`, z.array(UsuarioListado)),
         pedir("GET", `${base}/asignaciones`, z.array(Asignacion)),
+        pedir("GET", `${base}/mi-plan`, MiPlan),
       ]),
     [base],
   );
@@ -158,12 +169,49 @@ export function Usuarios() {
         </Boton>
       </form>
       <Cargado carga={carga}>
-        {([usuarios, asignaciones]) => {
+        {([usuarios, asignaciones, plan]) => {
           const docentes = usuarios.filter((u) => u.roles.includes("docente"));
           const estudiantes = usuarios.filter((u) => u.roles.includes("estudiante"));
           const nombre = (id: number) => usuarios.find((u) => u.id === id)?.nombre_visible ?? id;
+          const vigentes = asignaciones.filter((a) => !a.hasta);
+          const conDocente = new Set(vigentes.map((a) => a.estudiante_id));
+          const sinDocente = estudiantes.filter((e) => !conDocente.has(e.id)).length;
+          const deLimite = (n: number, limite: number | null) =>
+            limite === null ? String(n) : `${n} de ${limite}`;
           return (
             <>
+              <section className="resumen resumen-4" aria-label="Resumen">
+                <TarjetaResumen
+                  icono={UsersRound}
+                  etiqueta="Docentes"
+                  valor={deLimite(plan.docentes, plan.limite_docentes)}
+                  detalle={plan.limite_docentes === null ? "Límite del plan: —" : "Límite del plan"}
+                  data-indicador="docentes"
+                />
+                <TarjetaResumen
+                  icono={GraduationCap}
+                  etiqueta="Estudiantes"
+                  valor={deLimite(plan.estudiantes, plan.limite_estudiantes)}
+                  detalle={
+                    plan.limite_estudiantes === null ? "Límite del plan: —" : "Límite del plan"
+                  }
+                  data-indicador="estudiantes"
+                />
+                <TarjetaResumen
+                  icono={UserRoundX}
+                  etiqueta="Estudiantes sin docente"
+                  valor={sinDocente}
+                  detalle={sinDocente ? "Asígnalos a un docente" : "Todos tienen docente"}
+                  data-indicador="sin-docente"
+                />
+                <TarjetaResumen
+                  icono={Link2}
+                  etiqueta="Asignaciones vigentes"
+                  valor={vigentes.length}
+                  detalle={`${asignaciones.length - vigentes.length} cerradas`}
+                  data-indicador="asignaciones"
+                />
+              </section>
               <h2>Personas de la institución</h2>
               <ul className="lista" aria-label="Personas">
                 {usuarios.map((u) => (

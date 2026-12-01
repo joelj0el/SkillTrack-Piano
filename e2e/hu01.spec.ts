@@ -5,6 +5,7 @@ const PANTALLA_INICIAL = [
   ["estudiante.demo", /^¡Hola, /],
   ["docente.demo", /^¡Hola, /],
   ["admin.demo", "Usuarios"],
+  ["superadmin.demo", "Inicio"],
   ["investigador.demo", "Modo investigación"],
 ] as const;
 

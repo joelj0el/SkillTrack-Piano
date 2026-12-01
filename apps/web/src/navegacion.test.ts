@@ -21,7 +21,7 @@ describe("navegación v3 (ADR-006)", () => {
     expect(inicioDe(usuario(["estudiante"])).a).toBe("/inicio");
     expect(inicioDe(usuario(["docente"])).a).toBe("/inicio");
     expect(inicioDe(usuario(["admin_inst"])).a).toBe("/usuarios");
-    expect(inicioDe(usuario([], true)).a).toBe("/admin/planes");
+    expect(inicioDe(usuario([], true)).a).toBe("/admin");
     expect(inicioDe(null).a).toBe("/");
   });
 

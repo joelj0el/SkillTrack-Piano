@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App.tsx";
 import { ProveedorSesion } from "../sesion.tsx";
-import { cambioSemanal, intentosPorSemana } from "./panel.tsx";
+import { cambioSemanal, intentosPorSemana, necesitanAtencion } from "./panel.tsx";
 
 type Respuestas = Record<string, { estado: number; cuerpo: unknown }>;
 
@@ -266,5 +266,29 @@ describe("diseño v2: inicio público, panel y menú", () => {
     expect(expandir.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(expandir);
     expect(localStorage.getItem("skilltrack.menu")).toBe("abierto");
+  });
+});
+
+describe("tablero del docente (diseño v3)", () => {
+  it("PU-web-58: necesitan atención quienes no tienen intentos evaluados o repiten un error en la mitad o más; en orden alfabético", () => {
+    const estudiante = (id: number, nombre: string, n: number, errores: [string, number][]) => ({
+      estudiante_id: id,
+      nombre_visible: nombre,
+      intentos_considerados: n,
+      errores: errores.map(([clase, k]) => ({ clase, intentos_con_error: k, indicadores: [] })),
+    });
+    const grupo = {
+      ultimos: 10,
+      estudiantes: [
+        estudiante(1, "Ana", 4, [["ER-B", 2]]),
+        estudiante(2, "Bruno", 0, []),
+        estudiante(3, "Carla", 5, [["ER-A", 2]]),
+        estudiante(4, "Diego", 2, [["ER-C", 1]]),
+      ],
+    } as Parameters<typeof necesitanAtencion>[0];
+    expect(necesitanAtencion(grupo)).toEqual([
+      { id: 1, nombre: "Ana", motivo: "Ritmo: en 2 de sus últimos 4 intentos" },
+      { id: 2, nombre: "Bruno", motivo: "Sin intentos evaluados recientes" },
+    ]);
   });
 });

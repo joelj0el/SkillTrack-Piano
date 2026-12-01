@@ -6,13 +6,18 @@ import {
   MiPago,
   MiPlan,
   Plan,
+  ResumenPagos,
   SolicitudAcceso,
   Suscripcion,
   type Periodo,
 } from "@skilltrack/contracts";
 import {
+  Banknote,
   Building2,
   BadgeCheck,
+  ClipboardList,
+  Inbox,
+  UserRoundCheck,
   CheckCheck,
   CircleCheck,
   TicketPercent,
@@ -27,7 +32,8 @@ import { z } from "zod";
 import { ErrorApi, pedir } from "../api.ts";
 import { Cargado, fechaLegible, useCarga } from "../componentes.tsx";
 import { useSesion } from "../sesion.tsx";
-import { Boton, Chip, EstadoVista, PaginaCabecera, useAviso } from "../ui/base.tsx";
+import { Boton, Chip, EnlaceBoton, EstadoVista, PaginaCabecera, useAviso } from "../ui/base.tsx";
+import { SeccionCabecera, TarjetaResumen } from "../ui/portada.tsx";
 import { PagoConQr } from "./pago.tsx";
 import { limiteTexto, precioTexto } from "./planes.tsx";
 
@@ -36,6 +42,94 @@ import { limiteTexto, precioTexto } from "./planes.tsx";
  * (administrador de la institución) y solicitudes de acceso. Ningún precio ni límite se inventa:
  * vacío es "—".
  */
+
+/** "2026-11" → "noviembre de 2026". */
+const mesLegible = (mes: string) =>
+  new Date(`${mes}-15T12:00:00`).toLocaleDateString("es-BO", { month: "long", year: "numeric" });
+
+/**
+ * Inicio del superadministrador (diseño v3): cuentas pendientes de pago, suscripciones activas,
+ * solicitudes nuevas y pagos del mes, con accesos rápidos.
+ */
+export function TableroSuperadmin() {
+  const { carga } = useCarga(
+    () =>
+      Promise.all([
+        pedir("GET", "/admin/cuentas-pendientes", z.array(CuentaPendiente)),
+        pedir("GET", "/admin/suscripciones", z.array(Suscripcion)),
+        pedir("GET", "/admin/solicitudes-acceso", z.array(SolicitudAcceso)),
+        pedir("GET", "/admin/pagos/resumen", ResumenPagos),
+      ]),
+    [],
+  );
+  return (
+    <section className="panel">
+      <PaginaCabecera
+        titulo="Inicio"
+        detalle="Cuentas, suscripciones y pagos de SkillTrack-Piano."
+      />
+      <Cargado carga={carga}>
+        {([cuentas, suscripciones, solicitudes, pagos]) => {
+          const activas = suscripciones.filter((s) => s.estado === "activa").length;
+          const nuevas = solicitudes.filter((s) => !s.atendida).length;
+          return (
+            <>
+              <section className="resumen resumen-4" aria-label="Resumen">
+                <TarjetaResumen
+                  icono={ClipboardList}
+                  etiqueta="Cuentas pendientes de pago"
+                  valor={cuentas.length}
+                  detalle={cuentas.length ? "Esperan que se verifique el pago" : "Ninguna"}
+                  data-indicador="cuentas"
+                />
+                <TarjetaResumen
+                  icono={UserRoundCheck}
+                  etiqueta="Suscripciones activas"
+                  valor={activas}
+                  detalle={`De ${suscripciones.length} en total`}
+                  data-indicador="suscripciones"
+                />
+                <TarjetaResumen
+                  icono={Inbox}
+                  etiqueta="Solicitudes nuevas"
+                  valor={nuevas}
+                  detalle={nuevas ? "Sin atender todavía" : "Todas atendidas"}
+                  data-indicador="solicitudes"
+                />
+                <TarjetaResumen
+                  icono={Banknote}
+                  etiqueta="Pagos del mes"
+                  valor={pagos.pagos}
+                  detalle={`${montoTexto(pagos.total_bs)} en ${mesLegible(pagos.mes)}`}
+                  data-indicador="pagos"
+                />
+              </section>
+              <SeccionCabecera titulo="Accesos rápidos" />
+              <div className="accesos">
+                <EnlaceBoton to="/admin/solicitudes" icono={BadgeCheck}>
+                  Verificar pagos pendientes
+                </EnlaceBoton>
+                <EnlaceBoton to="/admin/planes?nuevo=plan" variante="secundario" icono={Plus}>
+                  Nuevo plan
+                </EnlaceBoton>
+                <EnlaceBoton
+                  to="/admin/convenios?nuevo=convenio"
+                  variante="secundario"
+                  icono={TicketPercent}
+                >
+                  Nuevo convenio
+                </EnlaceBoton>
+                <EnlaceBoton to="/admin/solicitudes" variante="secundario" icono={CheckCheck}>
+                  Ver solicitudes
+                </EnlaceBoton>
+              </div>
+            </>
+          );
+        }}
+      </Cargado>
+    </section>
+  );
+}
 
 const ESTADO_SUSCRIPCION: Record<Suscripcion["estado"], string> = {
   pendiente: "Pendiente",

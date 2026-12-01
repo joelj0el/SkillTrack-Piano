@@ -2203,6 +2203,24 @@ form + .lista {
   margin-bottom: var(--separacion-secciones);
 }
 
+/* Cuatro indicadores: dos por fila en el celular, cuatro en PC. */
+.resumen-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 64rem) {
+  .resumen-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Accesos rápidos del tablero. */
+.accesos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
 .tarjeta-resumen {
   display: grid;
   align-content: start;
