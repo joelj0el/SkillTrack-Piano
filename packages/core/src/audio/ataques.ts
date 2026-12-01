@@ -73,7 +73,9 @@ function refinar(senal: ArrayLike<number>, inicioCuadro: number, tamano: number)
 
 /**
  * Instantes de ataque (s): picos del flujo espectral sobre el umbral adaptativo y sobre el ruido,
- * refinados en el dominio del tiempo.
+ * refinados en el dominio del tiempo. Entre picos más cercanos que la separación mínima se queda
+ * el más fuerte: la resonancia de la cuerda (batidos, el apagador) da picos menores después de la
+ * nota, no antes.
  */
 export function detectarAtaques(
   senal: ArrayLike<number>,
@@ -83,7 +85,7 @@ export function detectarAtaques(
   const { cuadros } = stft(senal, tasa, p.tamano, p.salto);
   const flujo = flujoEspectral(cuadros);
   const maximo = Math.max(...flujo, 1e-12);
-  const ataques: number[] = [];
+  const candidatos: { k: number; v: number }[] = [];
   for (let k = 1; k < flujo.length - 1; k++) {
     const v = flujo[k]!;
     if (v < flujo[k - 1]! || v < flujo[k + 1]!) continue;
@@ -92,12 +94,40 @@ export function detectarAtaques(
       flujo.subarray(Math.max(0, k - p.ventanaMediana), k + p.ventanaMediana + 1),
     );
     if (v < mediana(vecinos) + p.delta * maximo) continue;
-    const t = refinar(senal, k * p.salto, p.tamano) / tasa;
-    const ultimo = ataques.at(-1);
-    if (ultimo !== undefined && t - ultimo < p.separacionMinima) continue;
-    ataques.push(t);
+    candidatos.push({ k, v });
   }
-  return ataques;
+  const aceptados: number[] = [];
+  for (const { k } of candidatos.sort((x, y) => y.v - x.v)) {
+    const t = refinar(senal, k * p.salto, p.tamano) / tasa;
+    if (aceptados.some((a) => Math.abs(a - t) < p.separacionMinima)) continue;
+    aceptados.push(t);
+  }
+  return aceptados.sort((x, y) => x - y);
+}
+
+/**
+ * PRM-28 v1: separación mínima entre ataques como fracción del intervalo esperado más corto. Con
+ * PRM-10 cada ataque puede desviarse ±25 % de su intervalo: dos notas seguidas quedan, en el peor
+ * caso permitido, a 0,5 intervalos. 0,4 queda por debajo con margen y no suprime ninguna.
+ */
+export const FRACCION_INTERVALO = 0.4;
+
+/**
+ * Separación mínima para la ejecución: la mayor entre la fija (60 ms) y PRM-28 sobre el intervalo
+ * esperado más corto entre instantes distintos a este tempo. Sin tempo, la fija.
+ */
+export function separacionPorTempo(
+  tiemposBeats: readonly number[],
+  tempo: number | null,
+  base = PARAMETROS_ATAQUES.separacionMinima,
+): number {
+  if (!tempo || tempo <= 0) return base;
+  const instantes = [...new Set(tiemposBeats)].sort((a, b) => a - b);
+  let menor = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < instantes.length; i++)
+    menor = Math.min(menor, instantes[i]! - instantes[i - 1]!);
+  if (!Number.isFinite(menor)) return base;
+  return Math.max(base, FRACCION_INTERVALO * menor * (60 / tempo));
 }
 
 /** Empareja detectados y anotados con tolerancia (s); F1 = 2PR/(P+R). */

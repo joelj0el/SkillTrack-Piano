@@ -55,6 +55,39 @@ export function sumarRuido(muestras: Float32Array, sigma: number, semilla: numbe
   return muestras;
 }
 
+/**
+ * Nota con resonancia: dos cuerdas del mismo unísono ligeramente desafinadas (batido lento de la
+ * envolvente, como en un piano real) y una caída más larga que la de `nota`.
+ */
+export function notaResonante(
+  muestras: Float32Array,
+  frecuencia: number,
+  inicio: number,
+  tasa: number,
+  amplitud = 0.5,
+  batidoHz = 7,
+): void {
+  const desde = Math.round(inicio * tasa);
+  for (let i = desde; i < muestras.length; i++) {
+    const t = (i - desde) / tasa;
+    const envolvente = amplitud * Math.exp(-t * 2.5);
+    if (envolvente < 1e-4) break;
+    let v = 0;
+    for (const [k, peso] of [
+      [1, 1],
+      [2, 0.6],
+      [3, 0.35],
+      [4, 0.2],
+    ] as const) {
+      const f = frecuencia * k;
+      v +=
+        (peso / 2) *
+        (Math.sin(2 * Math.PI * f * t) + Math.sin(2 * Math.PI * (f + batidoHz * k) * t));
+    }
+    muestras[i]! += envolvente * v;
+  }
+}
+
 /** Ruido coloreado (más energía en graves, como el de una sala): blanco filtrado de un polo. */
 export function ruidoColoreado(n: number, sigma: number, semilla: number): Float32Array {
   const blanco = sumarRuido(new Float32Array(n), sigma, semilla);

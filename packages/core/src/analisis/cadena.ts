@@ -10,7 +10,7 @@ import {
 import { bandaEnAtaque } from "../audio/registro.ts";
 import { desfaseEntreManos } from "../medidas/desfase.ts";
 import { registrarEventos, type EventoRegistrado } from "./registro.ts";
-import { PARAMETROS_ATAQUES, detectarAtaques } from "../audio/ataques.ts";
+import { PARAMETROS_ATAQUES, detectarAtaques, separacionPorTempo } from "../audio/ataques.ts";
 import { cromaEnAtaque } from "../audio/croma.ts";
 import { claseConUmbral, medirRuido, type FuenteRuido, type Ruido } from "../audio/ruido.ts";
 import { analizarTempo, type AnalisisTempo } from "../audio/tempo.ts";
@@ -81,6 +81,8 @@ export interface ResultadoAcustico {
     umbral_flujo: number;
     duracion_s: number;
   } | null;
+  /** Separación mínima entre ataques usada (s), según el tempo (PRM-28). */
+  separacion_s: number;
 }
 
 /** Cómo se resolvió cada nota esperada: por el audio, por la visión, por ambos o por ninguno. */
@@ -308,7 +310,11 @@ function analizarAudio(
   { muestras, tasa }: { muestras: Float32Array; tasa: number },
   visuales: EventoVisual[],
 ): ResultadoAcustico {
-  const base = PARAMETROS_ATAQUES;
+  const separacion = separacionPorTempo(
+    p.esperadas.map((n) => n.tiempoBeats),
+    p.tempoElegido ?? null,
+  );
+  const base = { ...PARAMETROS_ATAQUES, separacionMinima: separacion };
   const ruido = ruidoDeReferencia(p.ruido, muestras, tasa, base);
   const relativos = detectarAtaques(
     muestras,
@@ -347,6 +353,7 @@ function analizarAudio(
           duracion_s: ruido.duracion_s,
         }
       : null,
+    separacion_s: separacion,
   };
 }
 

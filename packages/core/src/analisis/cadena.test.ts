@@ -36,6 +36,7 @@ const conAudio = (
   tempo: null,
   fusion: [],
   ruido: null,
+  separacion_s: 0.06,
   notas: {
     extras: [],
     esperadas: estados.map((estado, t) =>
@@ -159,7 +160,7 @@ describe("cadena compartida por la app y el reprocesamiento", () => {
   });
 });
 
-describe("ruido de referencia en el análisis (PRM-26 y PRM-27)", () => {
+describe("ruido de referencia en el análisis (PRM-26 a PRM-28)", () => {
   const tasa = 22050;
   const esperadas = secuenciaEscala("Do mayor", "MD").slice(0, 4);
   const identidad = homografia(
@@ -208,6 +209,8 @@ describe("ruido de referencia en el análisis (PRM-26 y PRM-27)", () => {
     const conSilencio = analizarCon(tocar(1.2));
     expect(conSilencio.ruido?.fuente).toBe("previo");
     expect(conSilencio.notas.esperadas.map((n) => n.estado)).toEqual(new Array(4).fill("correcta"));
+    // Semicorcheas a ♩ = 60: 0,25 s entre notas; PRM-28 da 0,4 × 0,25 s.
+    expect(conSilencio.separacion_s).toBeCloseTo(0.1, 9);
   });
 
   it("PU-cadena-09: sin ruido de referencia las notas oídas quedan dudosas, nunca incorrectas", () => {

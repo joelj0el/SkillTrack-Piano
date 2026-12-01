@@ -251,6 +251,7 @@ function documentos(
             tempo: acustico.tempo,
             fusion: acustico.fusion,
             ruido: acustico.ruido,
+            separacion_s: acustico.separacion_s,
           }
         : null,
       resolucion: s.analisis.resolucion,

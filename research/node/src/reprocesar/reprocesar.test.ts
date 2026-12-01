@@ -508,6 +508,7 @@ describe("diagnóstico de las tomas reales (PRM-16 v2, PRM-26)", () => {
         tempo: null,
         fusion: [],
         ruido: { fuente: "calibracion", umbral_energia: 2e-4, umbral_flujo: 3, duracion_s: 4 },
+        separacion_s: 0.1,
       },
     };
     s.audio = { pista: true, motivo: null, tasa_hz: 48000 };
@@ -530,6 +531,7 @@ describe("diagnóstico de las tomas reales (PRM-16 v2, PRM-26)", () => {
     expect(resultado.analisis.resolucion).toHaveLength(10);
     expect(resultado.analisis.acustico).toMatchObject({
       ruido: { fuente: "calibracion" },
+      separacion_s: 0.1,
     });
   });
 
