@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { secuencia } from "../audio/sintesis.ts";
+import { secuencia, sumarRuido } from "../audio/sintesis.ts";
 import { secuenciaEscala } from "../ejercicio/escala.ts";
 import { homografia } from "../geometria/homografia.ts";
 import {
@@ -65,6 +65,7 @@ describe("cadena compartida por la app y el reprocesamiento", () => {
         oidas: [],
         tempo: null,
         fusion: [],
+        ruido: null,
         notas: {
           extras: [],
           esperadas: [
@@ -107,6 +108,8 @@ describe("cadena compartida por la app y el reprocesamiento", () => {
         rango: { min: 60, max: 72 },
         esperadas,
         audio: { muestras, tasa, t0: 1 },
+        // Teclado vacío antes de empezar: de él sale el umbral de ruido (PRM-26).
+        ruido: { muestras: new Float32Array(tasa), tasa },
       },
       () => 0,
     );
@@ -115,6 +118,65 @@ describe("cadena compartida por la app y el reprocesamiento", () => {
     expect(primera.t).toBe(acustico!.ataques[0]);
     expect(primera.croma).toHaveLength(12);
     expect(primera.clase).toBe(0);
+  });
+});
+
+describe("ruido de referencia en el análisis (PRM-26 y PRM-27)", () => {
+  const tasa = 22050;
+  const esperadas = secuenciaEscala("Do mayor", "MD").slice(0, 4);
+  const identidad = homografia(
+    [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+    ],
+    [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+    ],
+  );
+  const tocar = (inicio: number) =>
+    sumarRuido(
+      secuencia(
+        esperadas.map((n, i) => ({ midi: n.midi, t: inicio + i * 0.25, amplitud: 0.05 })),
+        inicio + 2,
+        tasa,
+      ),
+      0.001,
+      3,
+    );
+  const analizarCon = (muestras: Float32Array, ruido?: Float32Array) =>
+    analizar(
+      {
+        series: {},
+        calibracion: identidad,
+        rango: { min: 60, max: 84 },
+        esperadas,
+        tempoElegido: 60,
+        audio: { muestras, tasa, t0: 0 },
+        ...(ruido ? { ruido: { muestras: ruido, tasa } } : {}),
+      },
+      () => 0,
+    ).acustico!;
+
+  it("PU-cadena-08: usa el ruido entregado (teclado vacío) y, si no hay, el silencio previo", () => {
+    const conClip = analizarCon(tocar(0.2), sumarRuido(new Float32Array(tasa), 0.001, 9));
+    expect(conClip.ruido?.fuente).toBe("calibracion");
+    expect(conClip.notas.esperadas.map((n) => n.estado)).toEqual(new Array(4).fill("correcta"));
+
+    const conSilencio = analizarCon(tocar(1.2));
+    expect(conSilencio.ruido?.fuente).toBe("previo");
+    expect(conSilencio.notas.esperadas.map((n) => n.estado)).toEqual(new Array(4).fill("correcta"));
+  });
+
+  it("PU-cadena-09: sin ruido de referencia las notas oídas quedan dudosas, nunca incorrectas", () => {
+    const sinRuido = analizarCon(tocar(0.2));
+    expect(sinRuido.ruido).toBeNull();
+    expect(sinRuido.oidas.every((o) => o.clase === null)).toBe(true);
+    expect(sinRuido.notas.esperadas.some((n) => n.estado === "incorrecta")).toBe(false);
   });
 });
 
@@ -165,6 +227,7 @@ describe("análisis con audio", () => {
       {
         series: {},
         audio: { muestras: senal, tasa, t0: 4 },
+        ruido: { muestras: new Float32Array(tasa), tasa },
         metronomo: "sin",
         tempoElegido: 60,
         calibracion: homografia(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cromaEnAtaque, verificarClase } from "./croma.ts";
-import { secuencia } from "./sintesis.ts";
+import { medirRuido } from "./ruido.ts";
+import { secuencia, sumarRuido } from "./sintesis.ts";
 
 const TASA = 22050;
 const clase = (midi: number) => midi % 12;
@@ -23,14 +24,14 @@ describe("croma por ataque", () => {
       );
       escala.forEach((midi, i) => {
         const croma = cromaEnAtaque(senal, TASA, tiempos[i]!);
-        expect(verificarClase(croma, clase(midi)), `midi ${midi}`).toBe("correcta");
+        expect(verificarClase(croma, clase(midi), 0), `midi ${midi}`).toBe("correcta");
       });
     }
   });
 
   it("PU-audio-18: una nota equivocada se marca incorrecta", () => {
     const senal = secuencia([{ midi: 61, t: 0.3 }], 1, TASA);
-    expect(verificarClase(cromaEnAtaque(senal, TASA, 0.3), clase(62))).toBe("incorrecta");
+    expect(verificarClase(cromaEnAtaque(senal, TASA, 0.3), clase(62), 0)).toBe("incorrecta");
   });
 
   it("PU-audio-19: dos manos en octava paralela dan la misma clase", () => {
@@ -42,12 +43,21 @@ describe("croma por ataque", () => {
       1,
       TASA,
     );
-    expect(verificarClase(cromaEnAtaque(senal, TASA, 0.3), 0)).toBe("correcta");
+    expect(verificarClase(cromaEnAtaque(senal, TASA, 0.3), 0, 0)).toBe("correcta");
   });
 
-  it("PU-audio-20: con energía insuficiente queda dudosa, nunca incorrecta", () => {
-    const debil = secuencia([{ midi: 61, t: 0.3, amplitud: 0.0005 }], 1, TASA);
-    expect(verificarClase(cromaEnAtaque(debil, TASA, 0.3), clase(62))).toBe("dudosa");
-    expect(verificarClase(cromaEnAtaque(new Float32Array(TASA), TASA, 0.3), 0)).toBe("dudosa");
+  it("PU-audio-20: por debajo del umbral del ruido, o sin umbral, queda dudosa, nunca incorrecta", () => {
+    const ruido = medirRuido(sumarRuido(new Float32Array(TASA), 0.002, 4), TASA, "calibracion")!;
+    const debil = sumarRuido(
+      secuencia([{ midi: 61, t: 0.3, amplitud: 0.0005 }], 1, TASA),
+      0.002,
+      5,
+    );
+    expect(verificarClase(cromaEnAtaque(debil, TASA, 0.3), clase(62), ruido.energia)).toBe(
+      "dudosa",
+    );
+    expect(verificarClase(cromaEnAtaque(new Float32Array(TASA), TASA, 0.3), 0, 0)).toBe("dudosa");
+    const clara = secuencia([{ midi: 61, t: 0.3 }], 1, TASA);
+    expect(verificarClase(cromaEnAtaque(clara, TASA, 0.3), clase(62), null)).toBe("dudosa");
   });
 });

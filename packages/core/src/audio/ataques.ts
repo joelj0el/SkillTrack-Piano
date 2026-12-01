@@ -9,6 +9,8 @@ export interface ParametrosAtaques {
   delta: number;
   /** Separación mínima entre ataques (s). */
   separacionMinima: number;
+  /** Flujo mínimo de un ataque: el umbral del ruido de fondo (PRM-26); 0 si no se midió. */
+  flujoMinimo?: number;
 }
 
 /** PROPUESTA provisional: se ajusta con los clips del autor (S2). */
@@ -69,7 +71,10 @@ function refinar(senal: ArrayLike<number>, inicioCuadro: number, tamano: number)
   return mejor;
 }
 
-/** Instantes de ataque (s): picos del flujo espectral, refinados en el dominio del tiempo. */
+/**
+ * Instantes de ataque (s): picos del flujo espectral sobre el umbral adaptativo y sobre el ruido,
+ * refinados en el dominio del tiempo.
+ */
 export function detectarAtaques(
   senal: ArrayLike<number>,
   tasa: number,
@@ -82,6 +87,7 @@ export function detectarAtaques(
   for (let k = 1; k < flujo.length - 1; k++) {
     const v = flujo[k]!;
     if (v < flujo[k - 1]! || v < flujo[k + 1]!) continue;
+    if (v <= (p.flujoMinimo ?? 0)) continue;
     const vecinos = Array.from(
       flujo.subarray(Math.max(0, k - p.ventanaMediana), k + p.ventanaMediana + 1),
     );

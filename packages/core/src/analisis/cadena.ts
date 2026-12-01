@@ -9,8 +9,9 @@ import {
 import { bandaEnAtaque } from "../audio/registro.ts";
 import { desfaseEntreManos } from "../medidas/desfase.ts";
 import { registrarEventos, type EventoRegistrado } from "./registro.ts";
-import { detectarAtaques } from "../audio/ataques.ts";
-import { ENERGIA_MINIMA, cromaEnAtaque } from "../audio/croma.ts";
+import { PARAMETROS_ATAQUES, detectarAtaques } from "../audio/ataques.ts";
+import { cromaEnAtaque } from "../audio/croma.ts";
+import { claseConUmbral, medirRuido, type FuenteRuido, type Ruido } from "../audio/ruido.ts";
 import { analizarTempo, type AnalisisTempo } from "../audio/tempo.ts";
 import type { NotaEsperada } from "../ejercicio/escala.ts";
 import { resultadoVisual, type ResultadoNotaVisual } from "../ejercicio/resultado.ts";
@@ -39,9 +40,17 @@ export interface AudioGrabado {
   t0: number;
 }
 
+/** Sonido sin notas para medir el ruido de fondo (PRM-26): el teclado vacío o el silencio previo. */
+export interface RuidoGrabado {
+  muestras: Float32Array;
+  tasa: number;
+}
+
 export interface PedidoAnalisis {
   series: Partial<Record<"MI" | "MD", MuestraMano[]>>;
   audio?: AudioGrabado;
+  /** Ruido de referencia; sin él se mide en lo grabado antes del primer ataque. */
+  ruido?: RuidoGrabado;
   metronomo?: "con" | "sin";
   tempoElegido?: number;
   calibracion: Homografia;
@@ -64,6 +73,13 @@ export interface ResultadoAcustico {
   notas: AlineamientoNotas;
   tempo: AnalisisTempo | null;
   fusion: AtaqueFusionado[];
+  /** De dónde salió el umbral de ruido (PRM-26); null si no hubo tramo suficiente (PRM-27). */
+  ruido: {
+    fuente: FuenteRuido;
+    umbral_energia: number;
+    umbral_flujo: number;
+    duracion_s: number;
+  } | null;
 }
 
 export interface RespuestaAnalisis {
@@ -248,11 +264,16 @@ function analizarAudio(
   { muestras, tasa }: { muestras: Float32Array; tasa: number },
   visuales: EventoVisual[],
 ): ResultadoAcustico {
-  const relativos = detectarAtaques(muestras, tasa);
+  const base = PARAMETROS_ATAQUES;
+  const ruido = ruidoDeReferencia(p.ruido, muestras, tasa, base);
+  const relativos = detectarAtaques(
+    muestras,
+    tasa,
+    ruido ? { ...base, flujoMinimo: ruido.flujo } : base,
+  );
   const oidas = relativos.map((t) => {
     const croma = cromaEnAtaque(muestras, tasa, t);
-    const clase =
-      croma.energia < ENERGIA_MINIMA ? null : croma.clases.indexOf(Math.max(...croma.clases));
+    const clase = claseConUmbral(croma, ruido?.energia ?? null);
     return { t: t + audio.t0, clase, energia: croma.energia, croma: [...croma.clases] };
   });
   const ataques = oidas.map((o) => o.t);
@@ -274,5 +295,36 @@ function analizarAudio(
     notas: alinearNotas(esperadasPorInstante, oidas),
     tempo,
     fusion: fusionar(ataques, visuales),
+    ruido: ruido
+      ? {
+          fuente: ruido.fuente,
+          umbral_energia: ruido.energia,
+          umbral_flujo: ruido.flujo,
+          duracion_s: ruido.duracion_s,
+        }
+      : null,
   };
+}
+
+/** Margen antes del primer ataque que no se cuenta como ruido (el ataque se refina hacia atrás). */
+const MARGEN_PREVIO_S = 0.05;
+
+/**
+ * Ruido de referencia (PRM-27): el que se entregó (clip de calibración con el teclado vacío o el
+ * silencio previo al conteo), si es de la misma tasa; si no, lo grabado antes del primer ataque.
+ */
+function ruidoDeReferencia(
+  entregado: RuidoGrabado | undefined,
+  muestras: Float32Array,
+  tasa: number,
+  parametros: typeof PARAMETROS_ATAQUES,
+): Ruido | null {
+  if (entregado) {
+    const r = reducirTasa(entregado.muestras, entregado.tasa);
+    const medido = r.tasa === tasa ? medirRuido(r.muestras, tasa, "calibracion") : null;
+    if (medido) return medido;
+  }
+  const primero = detectarAtaques(muestras, tasa, parametros)[0] ?? muestras.length / tasa;
+  const fin = Math.max(0, Math.floor((primero - MARGEN_PREVIO_S) * tasa));
+  return medirRuido(muestras.subarray(0, fin), tasa, "previo");
 }

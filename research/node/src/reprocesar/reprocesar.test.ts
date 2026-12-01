@@ -479,3 +479,19 @@ describe("notas esperadas del reprocesamiento", () => {
     expect(resultado.versiones.ejercicio).toBe("EJ-01@1");
   });
 });
+
+describe("ruido de fondo en el reprocesamiento (PRM-27)", () => {
+  it("PU-research-95: entrega el clip de calibración de la sesión como ruido de fondo", async () => {
+    await crearToma(A);
+    await calibrar([A]);
+    const f = falso({});
+    await reprocesar({ carpeta, procesador: f.procesador });
+    expect(f.pedidos[0]!.ruido).toBeNull();
+
+    await mkdir(join(carpeta, "calibracion"));
+    await copyFile(CLIP, join(carpeta, "calibracion", "CAL-digital-1.mp4"));
+    const g = falso({});
+    await reprocesar({ carpeta, procesador: g.procesador, solo: A });
+    expect(g.pedidos[0]!.ruido).toBe(join(carpeta, "calibracion", "CAL-digital-1.mp4"));
+  });
+});

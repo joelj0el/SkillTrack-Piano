@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { detectarAtaques, f1Ataques } from "./ataques.ts";
-import { secuencia } from "./sintesis.ts";
+import { PARAMETROS_ATAQUES, detectarAtaques, f1Ataques } from "./ataques.ts";
+import { medirRuido } from "./ruido.ts";
+import { ruidoColoreado, secuencia, sumarRuido } from "./sintesis.ts";
 
 const TASA = 22050;
 // Escala de Do mayor ascendente a ♩ = 60 en semicorcheas: una nota cada 250 ms.
@@ -55,5 +56,20 @@ describe("ataques en el registro grave", () => {
 
     expect(detectados).toHaveLength(tiempos.length);
     detectados.forEach((t, i) => expect(Math.abs(t - tiempos[i]!)).toBeLessThanOrEqual(0.01));
+  });
+});
+
+describe("piso de ruido de los ataques (PRM-26)", () => {
+  it("PU-audio-36: con el piso de ruido, un tramo de solo ruido no produce ataques", () => {
+    for (const ruido of [
+      sumarRuido(new Float32Array(6 * TASA), 0.003, 31),
+      ruidoColoreado(6 * TASA, 0.009, 32),
+    ]) {
+      const referencia = medirRuido(ruido.subarray(0, 2 * TASA), TASA, "calibracion")!;
+      const resto = ruido.subarray(2 * TASA);
+      expect(
+        detectarAtaques(resto, TASA, { ...PARAMETROS_ATAQUES, flujoMinimo: referencia.flujo }),
+      ).toEqual([]);
+    }
   });
 });

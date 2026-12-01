@@ -29,7 +29,7 @@ import type { Base } from "../ingesta/registro.ts";
 import { booleano } from "../ingesta/validar.ts";
 import { leerCodecs, type Codecs } from "./codecs.ts";
 
-export const VERSION_REPROCESO = "1.2.0";
+export const VERSION_REPROCESO = "1.3.0";
 const RESULTADO = "resultado.json";
 const LANDMARKS = "landmarks.jsonl";
 const AUDIO = "audio_events.json";
@@ -46,6 +46,8 @@ export interface PedidoProceso {
   tempo: number | null;
   /** Instantes a los que saltar, uno por fotograma; null si el contenedor no los da. */
   tiempos: number[] | null;
+  /** Clip de calibración (teclado vacío) de la sesión: de su audio sale el ruido de fondo. */
+  ruido: string | null;
 }
 
 export interface SalidaProceso {
@@ -244,6 +246,7 @@ function documentos(
             notas: acustico.notas,
             tempo: acustico.tempo,
             fusion: acustico.fusion,
+            ruido: acustico.ruido,
           }
         : null,
     },
@@ -372,6 +375,7 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
     try {
       const esperadas = esperadasDe(p.toma, op.catalogo);
       if (!esperadas) throw new ErrorReproceso(`Ejercicio desconocido: ${p.toma.ejercicio}`);
+      const clipCalibracion = join(carpeta, "calibracion", calibracion.video.archivo);
       const salida = await procesador.procesar(join(p.ruta, p.meta.video.archivo), {
         homografia: calibracion.homografia,
         rango: calibracion.rango,
@@ -379,6 +383,7 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
         metronomo: p.meta.campos.modo_metronomo === "con" ? "con" : "sin",
         tempo: tempoDe(p),
         tiempos: codecs.tiempos,
+        ruido: existsSync(clipCalibracion) ? clipCalibracion : null,
       });
       const docs = documentos(p, esperadas, calibracion, codecs, procesador.version_modelo, salida);
       await escribir(p, docs, async () => {

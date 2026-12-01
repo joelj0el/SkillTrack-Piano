@@ -5,7 +5,6 @@ import {
   detectarAtaques,
   etiquetaTempo,
   evaluarAudio,
-  fraccionEvaluable,
   medirAudio,
   opcionesTempo,
   programa,
@@ -36,6 +35,7 @@ import {
   type CalificacionVariable,
   type ResultadoDiagnostico,
   etiquetaDelClasificador,
+  fraccionEvaluable,
   type EtiquetaClasificador,
 } from "@skilltrack/core";
 import { Ban, Check, Circle, Mic, RefreshCw, RotateCcw } from "lucide-react";
@@ -614,6 +614,8 @@ export function PasoEjecucion(props: {
   const series = useRef<Partial<Record<"MI" | "MD", MuestraMano[]>>>({});
   const inicio = useRef(0);
   const relojAudio = useRef<{ ctx: number; rel: number } | null>(null);
+  // Teclado en silencio justo antes del conteo: el ruido de fondo del que sale PRM-26.
+  const ruido = useRef<Float32Array | null>(null);
   const temporizadores = useRef<number[]>([]);
   // PRM-03: el Worker del análisis se crea durante el conteo, así su módulo ya está cargado al
   // terminar de tocar.
@@ -639,6 +641,7 @@ export function PasoEjecucion(props: {
     setEtiqueta(null);
     temporizadores.current.forEach(clearTimeout);
     temporizadores.current = [];
+    ruido.current = conAudio ? microfono.reciente() : null;
     inicio.current = performance.now();
     setEstado({ fase: "conteo", desde: 0 });
     const p = programa(tempo, metronomo, plan.duracionEsperada * 1.5);
@@ -756,6 +759,7 @@ export function PasoEjecucion(props: {
       setRespuesta(e.data);
       trabajador.terminate();
     };
+    const silencio = audio && ruido.current?.length ? ruido.current : null;
     const pedido: PedidoAnalisis = {
       series: series.current,
       calibracion: aPlano,
@@ -764,8 +768,12 @@ export function PasoEjecucion(props: {
       metronomo,
       tempoElegido: tempo,
       ...(audio ? { audio } : {}),
+      ...(audio && silencio ? { ruido: { muestras: silencio, tasa: audio.tasa } } : {}),
     };
-    trabajador.postMessage(pedido, audio ? [audio.muestras.buffer] : []);
+    trabajador.postMessage(
+      pedido,
+      [audio?.muestras.buffer, silencio?.buffer].filter((b): b is ArrayBuffer => !!b),
+    );
     return () => trabajador.terminate();
   }, [estado?.fase]);
 

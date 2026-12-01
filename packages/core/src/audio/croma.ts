@@ -9,9 +9,6 @@ export const TAMANO_CROMA = 4096;
 const FRECUENCIA_MIN = 60;
 const FRECUENCIA_MAX = 2000;
 
-/** PROPUESTA provisional: energía mínima del aumento para decidir (se ajusta en S2). */
-export const ENERGIA_MINIMA = 1e-3;
-
 function espectro(senal: ArrayLike<number>, inicio: number): Float64Array {
   const re = new Float64Array(TAMANO_CROMA);
   const im = new Float64Array(TAMANO_CROMA);
@@ -53,10 +50,15 @@ export type VerificacionNota = "correcta" | "incorrecta" | "dudosa";
 
 /**
  * Compara con la clase esperada (a manos juntas en octava, ambas manos tienen la misma clase).
- * Con energía insuficiente la respuesta es "dudosa" (no evaluable), nunca "incorrecta".
+ * Si la subida de energía no supera el umbral del ruido (PRM-26), o no hay umbral, la respuesta
+ * es "dudosa" (no evaluable), nunca "incorrecta".
  */
-export function verificarClase(croma: Croma, claseEsperada: number): VerificacionNota {
-  if (croma.energia < ENERGIA_MINIMA) return "dudosa";
+export function verificarClase(
+  croma: Croma,
+  claseEsperada: number,
+  umbral: number | null,
+): VerificacionNota {
+  if (umbral === null || !(croma.energia > umbral)) return "dudosa";
   const dominante = croma.clases.indexOf(Math.max(...croma.clases));
   return dominante === claseEsperada ? "correcta" : "incorrecta";
 }
