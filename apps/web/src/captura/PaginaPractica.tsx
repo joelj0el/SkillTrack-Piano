@@ -35,13 +35,12 @@ import {
   type CalificacionVariable,
   type ResultadoDiagnostico,
   etiquetaDelClasificador,
-  fraccionEvaluable,
   type EtiquetaClasificador,
 } from "@skilltrack/core";
 import { Ban, Check, Circle, Mic, RefreshCw, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { indicadoresDeficientes } from "./resultados.ts";
+import { indicadoresDeficientes, resumenEvaluable } from "./resultados.ts";
 import { pedir } from "../api.ts";
 import { artefactosVigentes, type ArtefactosVigentes } from "./artefactos.ts";
 import { programarClic, unir, useMicrofono, type Microfono } from "../audio/microfono.ts";
@@ -781,8 +780,7 @@ export function PasoEjecucion(props: {
   useEffect(() => {
     if (!respuesta || estado?.fase !== "analizando" || !vista.detector) return;
     const acustico = respuesta.acustico;
-    const pct = Math.round(fraccionEvaluable(respuesta) * 1000) / 10;
-    const ok = pct >= 70 && !estado.incompleta;
+    const { pct, ok, motivo } = resumenEvaluable(respuesta, estado.incompleta);
     // Registro v2: un evento por nota esperada, con la modalidad de cada dato.
     const eventos = respuesta.eventos;
     const comparados = eventos.filter(
@@ -816,11 +814,7 @@ export function PasoEjecucion(props: {
       modo_metronomo: acustico ? metronomo : null,
       tempo_elegido_bpm: tempo,
       estado: ok ? "evaluado" : "no_evaluable",
-      motivo_no_evaluable: ok
-        ? null
-        : estado.incompleta
-          ? "Ejecución incompleta"
-          : "Menos del 70 % de las notas evaluables",
+      motivo_no_evaluable: motivo,
       iniciado_en: new Date(Date.now() - (performance.now() - inicio.current)).toISOString(),
       duracion_ms: Math.round(performance.now() - inicio.current),
       pct_eventos_evaluables: pct,

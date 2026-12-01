@@ -33,6 +33,11 @@ const analisis = (detectadas: number, total: number): RespuestaAnalisis => ({
   porMano: null,
   eventos: [],
   duracionAnalisisMs: 1,
+  resolucion: Array.from({ length: total }, (_, idx) => ({
+    idx,
+    mano: "MD" as const,
+    modalidad: idx < detectadas ? ("V" as const) : null,
+  })),
   notas: Array.from({ length: total }, (_, idx) => ({
     idx,
     mano: "MD" as const,
@@ -480,7 +485,54 @@ describe("notas esperadas del reprocesamiento", () => {
   });
 });
 
-describe("ruido de fondo en el reprocesamiento (PRM-27)", () => {
+describe("diagnóstico de las tomas reales (PRM-16 v2, PRM-26)", () => {
+  /** Salida con el audio todo dudoso y casi todas las notas vistas, como en las tomas de noviembre. */
+  const conAudioDudoso = (): SalidaProceso => {
+    const s = salida(8, 10);
+    const oidas = Array.from({ length: 25 }, (_, i) => ({
+      t: i * 0.3,
+      clase: null,
+      energia: 1e-4,
+      croma: new Array<number>(12).fill(0),
+    }));
+    s.analisis = {
+      ...s.analisis,
+      resolucion: s.analisis.resolucion.map((r, i) => ({
+        ...r,
+        modalidad: i < 2 ? ("VA" as const) : r.modalidad,
+      })),
+      acustico: {
+        ataques: oidas.map((o) => o.t),
+        oidas,
+        notas: { esperadas: [], extras: [] },
+        tempo: null,
+        fusion: [],
+        ruido: { fuente: "calibracion", umbral_energia: 2e-4, umbral_flujo: 3, duracion_s: 4 },
+      },
+    };
+    s.audio = { pista: true, motivo: null, tasa_hz: 48000 };
+    return s;
+  };
+
+  it("PU-research-94: cuenta cada nota con lo que la resolvió y deja la resolución en el resultado", async () => {
+    await crearToma(A);
+    await calibrar([A]);
+    const r = await reprocesar({
+      carpeta,
+      procesador: falso({ salida: conAudioDudoso }).procesador,
+    });
+    expect(r.procesadas[0]).toMatchObject({
+      porcentaje_evaluable: 80,
+      notas: { esperadas: 10, A: 0, V: 6, VA: 2, ninguna: 2 },
+      audio: { ataques: 25, con_clase: 0, ruido: "calibracion" },
+    });
+    const resultado = leerResultado(A);
+    expect(resultado.analisis.resolucion).toHaveLength(10);
+    expect(resultado.analisis.acustico).toMatchObject({
+      ruido: { fuente: "calibracion" },
+    });
+  });
+
   it("PU-research-95: entrega el clip de calibración de la sesión como ruido de fondo", async () => {
     await crearToma(A);
     await calibrar([A]);

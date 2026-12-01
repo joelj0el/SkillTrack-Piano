@@ -5,6 +5,7 @@ import {
   golpesPorMano,
   periodoDelPulso,
   type AlineamientoPorMano,
+  type Modalidad,
 } from "../alineacion/manos.ts";
 import { bandaEnAtaque } from "../audio/registro.ts";
 import { desfaseEntreManos } from "../medidas/desfase.ts";
@@ -82,10 +83,19 @@ export interface ResultadoAcustico {
   } | null;
 }
 
+/** Cómo se resolvió cada nota esperada: por el audio, por la visión, por ambos o por ninguno. */
+export interface ResolucionNota {
+  idx: number;
+  mano: IdMano;
+  modalidad: Modalidad | null;
+}
+
 export interface RespuestaAnalisis {
   notas: ResultadoNotaVisual[];
   visuales: EventoVisual[];
   acustico: ResultadoAcustico | null;
+  /** Una entrada por nota esperada (PRM-16 v2). */
+  resolucion: ResolucionNota[];
   /** Alineamiento por mano (E9); null si no hubo golpes para estimar el pulso. */
   porMano: AlineamientoPorMano | null;
   /** Un registro por evento esperado, con la modalidad de cada dato (ResultadoIntento v2). */
@@ -160,13 +170,45 @@ export function agregarAlBufer(
   return agregadas;
 }
 
-/** Fracción de notas que se pudieron evaluar: las oídas si hay audio; si no, las vistas. */
+/**
+ * PRM-16 v2: una nota esperada es evaluable si el audio la resuelve (se oyó con clase: correcta o
+ * incorrecta) o si la visión la resuelve (se vio el dedo bajar sobre su tecla). Antes, con audio
+ * se ignoraba la visión.
+ */
+export function resolverNotas(
+  esperadas: readonly NotaEsperada[],
+  notasVisuales: readonly ResultadoNotaVisual[],
+  acustico: ResultadoAcustico | null,
+): ResolucionNota[] {
+  // El audio tiene un estado por instante de la mano de referencia (la de `analizarAudio`).
+  const manoAudio = esperadas.some((n) => n.mano === "MD") ? "MD" : "MI";
+  const oidaEn = new Map<number, { clase: number; resuelta: boolean }>();
+  if (acustico) {
+    esperadas
+      .filter((n) => n.mano === manoAudio)
+      .forEach((n, i) => {
+        const estado = acustico.notas.esperadas[i]?.estado;
+        oidaEn.set(n.tiempoBeats, {
+          clase: n.claseAltura,
+          resuelta: estado === "correcta" || estado === "incorrecta",
+        });
+      });
+  }
+  const vista = new Map(notasVisuales.map((v) => [v.idx, v.resultado.estado === "detectada"]));
+  return esperadas.map((n) => {
+    const oida = oidaEn.get(n.tiempoBeats);
+    // La otra mano comparte el ataque oído solo si toca la misma clase (octava paralela).
+    const porAudio = !!oida?.resuelta && (n.mano === manoAudio || oida.clase === n.claseAltura);
+    const porVision = vista.get(n.idx) === true;
+    const modalidad: Modalidad | null =
+      porAudio && porVision ? "VA" : porAudio ? "A" : porVision ? "V" : null;
+    return { idx: n.idx, mano: n.mano, modalidad };
+  });
+}
+
+/** Fracción de notas esperadas que el audio o la visión resolvieron (PRM-16 v2). */
 export function fraccionEvaluable(r: RespuestaAnalisis): number {
-  return r.acustico
-    ? r.acustico.notas.esperadas.filter((n) => n.estado !== "dudosa" && n.estado !== "faltante")
-        .length / Math.max(1, r.acustico.notas.esperadas.length)
-    : r.notas.filter((n) => n.resultado.estado === "detectada").length /
-        Math.max(1, r.notas.length);
+  return r.resolucion.filter((n) => n.modalidad !== null).length / Math.max(1, r.resolucion.length);
 }
 
 /** Análisis con el núcleo (en la app se ejecuta dentro del Web Worker). */
@@ -188,10 +230,12 @@ export function analizar(p: PedidoAnalisis, reloj: () => number): RespuestaAnali
   const reducido = p.audio ? reducirTasa(p.audio.muestras, p.audio.tasa) : null;
   const acustico = p.audio && reducido ? analizarAudio(p, p.audio, reducido, visuales) : null;
   const { porMano, eventos } = alinearYRegistrar(p, visuales, acustico, reducido);
+  const notas = resultadoVisual(p.esperadas, visuales);
   return {
-    notas: resultadoVisual(p.esperadas, visuales),
+    notas,
     visuales,
     acustico,
+    resolucion: resolverNotas(p.esperadas, notas, acustico),
     porMano,
     eventos,
     duracionAnalisisMs: reloj() - inicio,

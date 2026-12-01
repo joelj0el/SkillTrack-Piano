@@ -38,6 +38,14 @@ export const EventosAudio = z.strictObject({
 });
 export type EventosAudio = z.infer<typeof EventosAudio>;
 
+/** Cómo se resolvió cada nota esperada: por el audio, la visión, ambos o ninguno (PRM-16 v2). */
+export const ResolucionNota = z.strictObject({
+  idx: z.int().nonnegative(),
+  mano: z.enum(["MI", "MD"]),
+  modalidad: z.enum(["A", "V", "VA"]).nullable(),
+});
+export type ResolucionNota = z.infer<typeof ResolucionNota>;
+
 /** resultado.json: análisis de la toma y con qué versiones se obtuvo. */
 export const ResultadoReproceso = z.strictObject({
   version: z.literal(1),
@@ -83,6 +91,8 @@ export const ResultadoReproceso = z.strictObject({
     acustico: z.record(z.string(), z.unknown()).nullable(),
     /** Registro por evento (el mismo de ResultadoIntento v2). */
     eventos: z.array(z.unknown()),
+    // Los resultados de antes de PRM-16 v2 no la traen: se leen como lista vacía.
+    resolucion: z.array(ResolucionNota).default([]),
   }),
   porcentaje_evaluable: z.number().min(0).max(100),
   evaluable: z.strictObject({

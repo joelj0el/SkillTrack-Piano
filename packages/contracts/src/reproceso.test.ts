@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EventosAudio, FotogramaReproceso } from "./reproceso.ts";
+import { EventosAudio, FotogramaReproceso, ResolucionNota } from "./reproceso.ts";
 
 describe("archivos del reprocesamiento", () => {
   it("PU-contracts-17: un fotograma sin manos es válido; una mano incompleta, no", () => {
@@ -23,5 +23,11 @@ describe("archivos del reprocesamiento", () => {
     expect(EventosAudio.safeParse({ ...base, ataques: [{ ...ataque, croma: [1] }] }).success).toBe(
       false,
     );
+  });
+
+  it("PU-contracts-39: cada nota del resultado dice si la resolvió el audio, la visión, ambos o ninguno", () => {
+    expect(ResolucionNota.safeParse({ idx: 0, mano: "MD", modalidad: "V" }).success).toBe(true);
+    expect(ResolucionNota.safeParse({ idx: 1, mano: "MI", modalidad: null }).success).toBe(true);
+    expect(ResolucionNota.safeParse({ idx: 1, mano: "MI", modalidad: "X" }).success).toBe(false);
   });
 });

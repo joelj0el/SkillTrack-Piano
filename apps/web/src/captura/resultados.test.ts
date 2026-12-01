@@ -1,4 +1,9 @@
-import type { Diagnostico, EventoDiagnosticable, ResultadoDiagnostico } from "@skilltrack/core";
+import type {
+  Diagnostico,
+  EventoDiagnosticable,
+  RespuestaAnalisis,
+  ResultadoDiagnostico,
+} from "@skilltrack/core";
 import { describe, expect, it } from "vitest";
 import {
   accionSugerida,
@@ -7,6 +12,7 @@ import {
   ordenarPorCriticidad,
   NOMBRE_INDICADOR,
   NOMBRE_VARIABLE,
+  resumenEvaluable,
 } from "./resultados.ts";
 
 // Datos SINTÉTICOS.
@@ -108,5 +114,38 @@ describe("pantalla de resultados", () => {
     expect(
       indicadoresDeficientes({ ...diagnostico, indicadores: { "IND-C1": sinError } }, true),
     ).toEqual([]);
+  });
+});
+
+describe("estado del intento con audio y visión (PRM-16 v2)", () => {
+  // Datos SINTÉTICOS: 29 notas; el audio no resolvió ninguna (todas dudosas).
+  const respuesta = (vistas: number, oidas = 0): RespuestaAnalisis => ({
+    notas: [],
+    visuales: [],
+    acustico: null,
+    porMano: null,
+    eventos: [],
+    duracionAnalisisMs: 0,
+    resolucion: Array.from({ length: 29 }, (_, idx) => ({
+      idx,
+      mano: "MI" as const,
+      modalidad: idx < oidas ? ("A" as const) : idx < vistas ? ("V" as const) : null,
+    })),
+  });
+
+  it("PU-web-55: con el audio todo dudoso, las notas vistas hacen el intento evaluable", () => {
+    expect(resumenEvaluable(respuesta(29), false)).toEqual({ pct: 100, ok: true, motivo: null });
+  });
+
+  it("PU-web-56: sin notas resueltas o incompleto no es evaluable y dice por qué", () => {
+    expect(resumenEvaluable(respuesta(0), false)).toEqual({
+      pct: 0,
+      ok: false,
+      motivo: "Menos del 70 % de las notas evaluables",
+    });
+    // 20 de 29 = 69 %: por debajo de PRM-16.
+    expect(resumenEvaluable(respuesta(20), false).ok).toBe(false);
+    expect(resumenEvaluable(respuesta(21), false).ok).toBe(true);
+    expect(resumenEvaluable(respuesta(29), true).motivo).toBe("Ejecución incompleta");
   });
 });

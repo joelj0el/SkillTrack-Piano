@@ -92,6 +92,10 @@ export interface ReporteReproceso {
     perdidos: number;
     porcentaje_evaluable: number;
     evaluable: boolean;
+    /** Notas esperadas y con qué se resolvió cada una (PRM-16 v2). */
+    notas: { esperadas: number; A: number; V: number; VA: number; ninguna: number };
+    /** Ataques oídos y cuántos con clase; null sin pista de audio. */
+    audio: { ataques: number; con_clase: number; ruido: "calibracion" | "previo" | null } | null;
   }[];
   ya_hechas: string[];
   no_decodificables: {
@@ -249,12 +253,19 @@ function documentos(
             ruido: acustico.ruido,
           }
         : null,
+      resolucion: s.analisis.resolucion,
     },
     porcentaje_evaluable: pct,
     // Una toma que el docente marcó como no evaluable nunca pasa a serlo por el análisis.
     evaluable: { planilla, analisis, final: planilla && analisis },
   });
   return { landmarks, audio, resultado };
+}
+
+function resumenNotas(s: SalidaProceso): ReporteReproceso["procesadas"][number]["notas"] {
+  const cuenta = { esperadas: s.analisis.resolucion.length, A: 0, V: 0, VA: 0, ninguna: 0 };
+  for (const r of s.analisis.resolucion) cuenta[r.modalidad ?? "ninguna"]++;
+  return cuenta;
 }
 
 async function actualizarEvaluable(
@@ -401,6 +412,14 @@ export async function reprocesar(op: OpcionesReproceso): Promise<ReporteReproces
         perdidos: docs.resultado.deteccion.perdidos,
         porcentaje_evaluable: docs.resultado.porcentaje_evaluable,
         evaluable: docs.resultado.evaluable.final,
+        notas: resumenNotas(salida),
+        audio: salida.analisis.acustico
+          ? {
+              ataques: salida.analisis.acustico.oidas.length,
+              con_clase: salida.analisis.acustico.oidas.filter((o) => o.clase !== null).length,
+              ruido: salida.analisis.acustico.ruido?.fuente ?? null,
+            }
+          : null,
       });
       avisar(
         `[${i + 1}/${listas.length}] ${codigo}: ${Math.round(duracion)} s para ${Math.round(salida.duracion_s)} s de video`,

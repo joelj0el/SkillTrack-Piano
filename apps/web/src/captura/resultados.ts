@@ -1,8 +1,11 @@
-import type {
-  Clase,
-  Diagnostico,
-  EventoDiagnosticable,
-  ResultadoDiagnostico,
+import {
+  MINIMO_EVALUABLE,
+  fraccionEvaluable,
+  type Clase,
+  type Diagnostico,
+  type EventoDiagnosticable,
+  type RespuestaAnalisis,
+  type ResultadoDiagnostico,
 } from "@skilltrack/core";
 import type { CalificacionVariable } from "@skilltrack/contracts";
 
@@ -89,4 +92,23 @@ export function accionSugerida(motivo: string, eventos: readonly EventoDiagnosti
     return "Busca un lugar más silencioso y vuelve a probar el micrófono.";
   }
   return "Vuelve a calibrar el teclado y revisa que tus manos se vean completas.";
+}
+
+export const MOTIVO_POCAS_NOTAS = "Menos del 70 % de las notas evaluables";
+
+/**
+ * Estado del intento a partir del análisis (PRM-16 v2): cuenta cada nota que resolvió el audio o
+ * la visión; con menos del 70 % o una ejecución incompleta, no es evaluable.
+ */
+export function resumenEvaluable(
+  respuesta: RespuestaAnalisis,
+  incompleta: boolean,
+): { pct: number; ok: boolean; motivo: string | null } {
+  const pct = Math.round(fraccionEvaluable(respuesta) * 1000) / 10;
+  const ok = pct >= MINIMO_EVALUABLE * 100 && !incompleta;
+  return {
+    pct,
+    ok,
+    motivo: ok ? null : incompleta ? "Ejecución incompleta" : MOTIVO_POCAS_NOTAS,
+  };
 }
