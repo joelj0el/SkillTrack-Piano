@@ -26,7 +26,11 @@ function alfa(corte: number, dt: number): number {
 export class FiltroOneEuro {
   private anterior: { t: number; x: number; dx: number } | null = null;
 
-  constructor(private readonly p: ParametrosOneEuro = ONE_EURO_POR_DEFECTO) {}
+  private readonly p: ParametrosOneEuro;
+
+  constructor(p: ParametrosOneEuro = ONE_EURO_POR_DEFECTO) {
+    this.p = p;
+  }
 
   filtrar(t: number, x: number): number {
     if (this.anterior === null || t <= this.anterior.t) {

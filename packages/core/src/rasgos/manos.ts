@@ -23,8 +23,12 @@ function distancia(a: { x: number; y: number }, b: { x: number; y: number }): nu
 export class SeguidorManos<T = unknown> {
   private ultima: Partial<Record<IdMano, { x: number; y: number }>> = {};
 
+  private readonly centro: number;
+
   /** `centro`: x del centro del tramo; decide una mano sola cuando no hay historia. */
-  constructor(private readonly centro: number) {}
+  constructor(centro: number) {
+    this.centro = centro;
+  }
 
   asignar(detecciones: readonly ManoDetectada<T>[]): Asignacion<T> {
     const asignacion = this.elegir(detecciones.slice(0, 2));
