@@ -148,20 +148,73 @@ def test_pu_baneco_06_estado_pendiente_pagado_y_anulado_leidos_sin_distinguir_ma
     assert pasarela.consultar(otro.qr_id).estado == "anulado"
 
 
-def test_pu_baneco_07_si_la_ruta_v2_no_existe_usa_la_forma_del_manual_y_lo_registra(caplog):
+def test_pu_baneco_07_estado_y_pagados_usan_primero_la_forma_del_manual_y_lo_registran(caplog):
     pasarela, banco, _ = armar()
-    banco.v2 = False
     qr = generar(pasarela)
     with caplog.at_level(logging.INFO, logger="app.pagos.baneco"):
         assert pasarela.consultar(qr.qr_id).estado == "pendiente"
         pasarela.consultar(qr.qr_id)
     assert pasarela.variante_estado == "manual"
     assert caplog.messages == ["Estado del QR: funciona la variante manual"]
-    # Una vez conocida la variante, no vuelve a probar la v2.
-    assert banco.llamadas.count(f"GET api/qrsimple/v2/statusQR/{qr.qr_id}") == 1
     banco.pagar(qr.qr_id)
     assert [p.qr_id for p in pasarela.pagos_del_dia(date(2026, 11, 10))] == [qr.qr_id]
     assert pasarela.variante_pagados == "manual"
+    # Con la forma del manual respondiendo, la v2 nunca se pide.
+    assert not [llamada for llamada in banco.llamadas if "/v2/" in llamada]
+
+
+@pytest.mark.parametrize("codigo", [404, 405])
+def test_pu_baneco_12_si_la_forma_del_manual_no_existe_usa_la_v2_y_la_recuerda(codigo):
+    pasarela, banco, _ = armar()
+    banco.manual = codigo
+    qr = generar(pasarela)
+    for _ in range(3):
+        assert pasarela.consultar(qr.qr_id).estado == "pendiente"
+    assert pasarela.variante_estado == "v2"
+    # La forma del manual se prueba una sola vez; después, directo a la v2.
+    assert banco.llamadas.count("GET api/qrsimple/statusQR") == 1
+    banco.pagar(qr.qr_id)
+    assert [p.qr_id for p in pasarela.pagos_del_dia(date(2026, 11, 10))] == [qr.qr_id]
+    assert pasarela.variante_pagados == "v2"
+    assert banco.autenticaciones == 1
+
+
+def test_pu_baneco_13_un_401_con_token_recien_renovado_es_ruta_no_disponible_sin_reautenticar():
+    # Token ya usado: ante el 401 se renueva una vez; si el 401 se repite, la forma del manual no
+    # está disponible y se pasa a la v2 sin volver a autenticar, ni ahora ni en las siguientes.
+    pasarela, banco, reloj = armar()
+    qr = generar(pasarela)
+    banco.manual = 401
+    for _ in range(5):
+        assert pasarela.consultar(qr.qr_id).estado == "pendiente"
+    assert pasarela.variante_estado == "v2"
+    assert banco.autenticaciones == 2
+    assert banco.llamadas.count("GET api/qrsimple/statusQR") == 2
+
+    # Token recién obtenido: un 401 ya es "ruta no disponible"; no se renueva.
+    cliente = httpx.Client(transport=httpx.MockTransport(banco.atender))
+    otra = PasarelaBaneco(configuracion(), cliente=cliente, reloj=reloj)
+    assert otra.consultar(qr.qr_id).estado == "pendiente"
+    assert (otra.variante_estado, banco.autenticaciones) == ("v2", 3)
+
+    # Las dos formas con 401: error, con una sola renovación; al volver la v2, sin autenticar.
+    pasarela, banco, reloj = armar()
+    qr = generar(pasarela)
+    banco.v2 = 401
+    banco.manual = 401
+    with pytest.raises(BancoNoDisponible) as error:
+        pasarela.consultar(qr.qr_id)
+    assert str(error.value) == "estado del QR: HTTP 401"
+    assert banco.autenticaciones == 2
+    banco.v2 = 200
+    for _ in range(5):
+        assert pasarela.consultar(qr.qr_id).estado == "pendiente"
+    assert pasarela.variante_estado == "v2"
+    assert banco.autenticaciones == 2
+    # Al acercarse el vencimiento, el token se renueva como siempre.
+    reloj.ahora += 26 * 60
+    assert pasarela.consultar(qr.qr_id).estado == "pendiente"
+    assert banco.autenticaciones == 3
 
 
 def test_pu_baneco_08_banco_caido_o_con_error_sin_filtrar_secretos(caplog):
@@ -210,7 +263,7 @@ def test_pu_baneco_10_el_comando_manual_guarda_el_png_y_dice_la_variante(tmp_pat
     from scripts.baneco_probar import anular, probar
 
     pasarela, banco, _ = armar()
-    banco.v2 = False
+    banco.v2 = 404
     lineas: list[str] = []
     esperas: list[float] = []
 
@@ -243,3 +296,46 @@ def test_pu_baneco_10_el_comando_manual_guarda_el_png_y_dice_la_variante(tmp_pat
     assert not any(s in "\n".join(lineas) for s in (LLAVE, SECRETOS["baneco_cuenta"], PNG))
     anular(pasarela, qr_id, salida=lineas.append)
     assert banco.qrs[qr_id]["estado"] == 9
+
+
+def test_pu_baneco_11_si_la_autenticacion_falla_el_comando_muestra_message_y_responsecode(
+    tmp_path,
+):
+    from datetime import UTC, datetime
+
+    from scripts.baneco_probar import informar_error, probar
+
+    _, banco, reloj = armar()
+    cliente = httpx.Client(transport=httpx.MockTransport(banco.atender))
+    mala = PasarelaBaneco(configuracion(baneco_contrasena="otra"), cliente=cliente, reloj=reloj)
+    with pytest.raises(BancoNoDisponible) as rechazo:
+        probar(mala, Decimal("1"), tmp_path, datetime(2026, 11, 10, 12, tzinfo=UTC))
+    # El mensaje de la excepción (el que llega al registro de la API) no cambia.
+    assert str(rechazo.value) == "autenticación: responseCode 1"
+    lineas: list[str] = []
+    informar_error(rechazo.value, lineas.append)
+    assert lineas == [
+        "El banco no respondió como se esperaba: autenticación: responseCode 1",
+        "Respuesta del banco: responseCode 1, message: credenciales",
+    ]
+
+    # HTTP 401 o 200 sin token: solo message y responseCode, nunca el resto del cuerpo.
+    for estado, cuerpo, error in (
+        (401, {"responseCode": 98, "message": "IP no autorizada", "otro": "X"}, "HTTP 401"),
+        (200, {"responseCode": 0, "message": "sin sesion", "detalle": "X"}, "sin token"),
+    ):
+        falso = httpx.Client(
+            transport=httpx.MockTransport(lambda _r, e=estado, c=cuerpo: httpx.Response(e, json=c))
+        )
+        pasarela = PasarelaBaneco(configuracion(), cliente=falso, reloj=reloj)
+        with pytest.raises(BancoNoDisponible) as fallo:
+            probar(pasarela, Decimal("1"), tmp_path, datetime(2026, 11, 10, 12, tzinfo=UTC))
+        assert str(fallo.value) == f"autenticación: {error}"
+        lineas = []
+        informar_error(fallo.value, lineas.append)
+        texto = "\n".join(lineas)
+        assert f"responseCode {cuerpo['responseCode']}, message: {cuerpo['message']}" in texto
+        assert "X" not in texto.replace("HTTP", "")
+        for secreto in SECRETOS.values():
+            if not secreto.startswith("https://"):
+                assert secreto not in texto

@@ -75,6 +75,10 @@ class BancoNoDisponible(Exception):
     """El banco no respondió o respondió con error. El mensaje solo lleva la operación, el código
     HTTP y el responseCode: nunca cuerpos, llaves, cuentas ni tokens."""
 
+    #: Solo si falla la autenticación: el responseCode y el message de la respuesta del banco, para
+    #: la prueba manual. No forman parte del mensaje, así que no llegan al registro de la API.
+    respuesta_banco: tuple[object, str] | None = None
+
 
 class SinPrecio(Exception):
     """El plan no tiene precio definido: no se puede cobrar."""

@@ -45,7 +45,10 @@ class BancoFalso:
         self.usuario, self.contrasena, self.cuenta, self.llave = usuario, contrasena, cuenta, llave
         self.reloj = reloj
         self.vida_token = vida_token
-        self.v2 = True
+        # Código HTTP de cada forma de statusQR y paidQR: 200 responde; 401, 404 o 405 la vuelven no
+        # disponible (401 aun con un token válido, como hace un portal sin permiso para esa ruta).
+        self.manual = 200
+        self.v2 = 200
         self.caido = False
         self.rechazar_siguientes = 0  # respuestas 401 a dar con un token válido
         self.autenticaciones = 0
@@ -118,19 +121,23 @@ class BancoFalso:
         if ruta == "api/qrsimple/generateQR" and request.method == "POST":
             return self._generar(cuerpo)
         if ruta.startswith("api/qrsimple/v2/statusQR/"):
-            if not self.v2:
-                return self._json(404, {})
+            if self.v2 != 200:
+                return self._json(self.v2, {"message": "no disponible"})
             return self._estado(ruta.rsplit("/", 1)[-1])
         if ruta == "api/qrsimple/statusQR":
+            if self.manual != 200:
+                return self._json(self.manual, {"message": "no disponible"})
             return self._estado(cuerpo.get("qrId", ""))
         if ruta == "api/qrsimple/cancelQR" and request.method == "DELETE":
             self.qrs[cuerpo["qrId"]]["estado"] = 9
             return self._ok()
         if ruta.startswith("api/qrsimple/v2/paidQR/"):
-            if not self.v2:
-                return self._json(405, {})
+            if self.v2 != 200:
+                return self._json(self.v2, {"message": "no disponible"})
             return self._ok(paymentList=[p for q in self.qrs.values() for p in q["pagos"]])
         if ruta == "api/qrsimple/paidQR":
+            if self.manual != 200:
+                return self._json(self.manual, {"message": "no disponible"})
             return self._ok(paymentList=[p for q in self.qrs.values() for p in q["pagos"]])
         return self._json(404, {})
 

@@ -45,7 +45,7 @@ Antes de activar `baneco` para todos, prueba las credenciales desde la PC:
 pnpm baneco:probar --monto 1
 ```
 
-El comando autentica, genera un QR de Bs 1, lo guarda como PNG en `apps/api/.baneco/` (ignorada por git) y muestra la ruta. Escanéalo y págalo con la aplicación del banco: el comando consulta el estado cada 5 s durante 3 minutos (`pendiente`, `PAGADO` o `anulado`) y al final dice qué variante de la consulta de estado funcionó. Para anular un QR de prueba:
+El comando autentica, genera un QR de Bs 1, lo guarda como PNG en `apps/api/.baneco/` (ignorada por git) y muestra la ruta. Escanéalo y págalo con la aplicación del banco: el comando consulta el estado cada 5 s durante 3 minutos (`pendiente`, `PAGADO` o `anulado`) y al final dice qué variante de la consulta de estado funcionó. Si la autenticación falla, muestra también el `responseCode` y el `message` de la respuesta del banco, y nada más de ella. Para anular un QR de prueba:
 
 ```powershell
 pnpm baneco:probar --anular <qrId>
@@ -54,6 +54,7 @@ pnpm baneco:probar --anular <qrId>
 ## Cómo funciona
 
 - La pantalla de pago (cuenta pendiente) y "Mi plan" muestran el QR, el monto, la fecha de vencimiento (mañana, hora de La Paz) y "Esperando el pago…". La pantalla consulta al servidor cada 5 s; el servidor consulta al banco como mucho una vez cada 5 s por pago.
+- La consulta del estado y la lista de pagos del día usan primero la forma del manual del banco (`statusQR` y `paidQR`, con el dato en el cuerpo). Si esa forma no está disponible (404, 405, o 401 aun después de renovar el token), se usa la ruta `v2` y se sigue usando la que respondió. Un 401 con un token recién obtenido no provoca otra autenticación.
 - El plan se activa solo si el banco informa el QR pagado y un pago con el mismo qrId, el monto esperado y la moneda BOB. Un pago con otro monto no activa nada.
 - Si el QR se anula o vence, la pantalla dice "El QR venció" y ofrece "Generar nuevo QR". "Cancelar" anula el QR en el banco.
 - Si el banco no responde: "No pudimos generar el QR. Intenta de nuevo en unos minutos". La activación manual del superadministrador sigue disponible.
