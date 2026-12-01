@@ -243,3 +243,46 @@ def test_pu_baneco_10_el_comando_manual_guarda_el_png_y_dice_la_variante(tmp_pat
     assert not any(s in "\n".join(lineas) for s in (LLAVE, SECRETOS["baneco_cuenta"], PNG))
     anular(pasarela, qr_id, salida=lineas.append)
     assert banco.qrs[qr_id]["estado"] == 9
+
+
+def test_pu_baneco_11_si_la_autenticacion_falla_el_comando_muestra_message_y_responsecode(
+    tmp_path,
+):
+    from datetime import UTC, datetime
+
+    from scripts.baneco_probar import informar_error, probar
+
+    _, banco, reloj = armar()
+    cliente = httpx.Client(transport=httpx.MockTransport(banco.atender))
+    mala = PasarelaBaneco(configuracion(baneco_contrasena="otra"), cliente=cliente, reloj=reloj)
+    with pytest.raises(BancoNoDisponible) as rechazo:
+        probar(mala, Decimal("1"), tmp_path, datetime(2026, 11, 10, 12, tzinfo=UTC))
+    # El mensaje de la excepción (el que llega al registro de la API) no cambia.
+    assert str(rechazo.value) == "autenticación: responseCode 1"
+    lineas: list[str] = []
+    informar_error(rechazo.value, lineas.append)
+    assert lineas == [
+        "El banco no respondió como se esperaba: autenticación: responseCode 1",
+        "Respuesta del banco: responseCode 1, message: credenciales",
+    ]
+
+    # HTTP 401 o 200 sin token: solo message y responseCode, nunca el resto del cuerpo.
+    for estado, cuerpo, error in (
+        (401, {"responseCode": 98, "message": "IP no autorizada", "otro": "X"}, "HTTP 401"),
+        (200, {"responseCode": 0, "message": "sin sesion", "detalle": "X"}, "sin token"),
+    ):
+        falso = httpx.Client(
+            transport=httpx.MockTransport(lambda _r, e=estado, c=cuerpo: httpx.Response(e, json=c))
+        )
+        pasarela = PasarelaBaneco(configuracion(), cliente=falso, reloj=reloj)
+        with pytest.raises(BancoNoDisponible) as fallo:
+            probar(pasarela, Decimal("1"), tmp_path, datetime(2026, 11, 10, 12, tzinfo=UTC))
+        assert str(fallo.value) == f"autenticación: {error}"
+        lineas = []
+        informar_error(fallo.value, lineas.append)
+        texto = "\n".join(lineas)
+        assert f"responseCode {cuerpo['responseCode']}, message: {cuerpo['message']}" in texto
+        assert "X" not in texto.replace("HTTP", "")
+        for secreto in SECRETOS.values():
+            if not secreto.startswith("https://"):
+                assert secreto not in texto

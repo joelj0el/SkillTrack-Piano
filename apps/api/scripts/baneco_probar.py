@@ -5,7 +5,8 @@ git), muestra la ruta y consulta el estado cada 5 s durante 3 minutos. Al final 
 de la consulta de estado funcionó. Con `--anular <qrId>` anula un QR.
 
 Lee las variables BANECO_ del entorno o de apps/api/.env. Nunca muestra sus valores, el token ni
-la imagen: solo la ruta del PNG, el qrId y los estados. No lo usan las pruebas automáticas ni la CI.
+la imagen: solo la ruta del PNG, el qrId y los estados; si la autenticación falla, además el
+responseCode y el message de la respuesta del banco. No lo usan las pruebas automáticas ni la CI.
 """
 
 import argparse
@@ -68,6 +69,13 @@ def anular(pasarela: PasarelaBaneco, qr_id: str, salida: Callable[[str], None] =
     salida(f"QR {qr_id} anulado.")
 
 
+def informar_error(error: BancoNoDisponible, salida: Callable[[str], None]) -> None:
+    salida(f"El banco no respondió como se esperaba: {error}")
+    if error.respuesta_banco is not None:
+        codigo, mensaje = error.respuesta_banco
+        salida(f"Respuesta del banco: responseCode {codigo}, message: {mensaje}")
+
+
 def main(argv: list[str] | None = None) -> int:
     # En la consola de Windows, las tildes salen bien solo en UTF-8.
     for flujo in (sys.stdout, sys.stderr):
@@ -96,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         probar(pasarela, monto, CARPETA, datetime.now().astimezone())
     except BancoNoDisponible as error:
-        print(f"El banco no respondió como se esperaba: {error}", file=sys.stderr)
+        informar_error(error, lambda linea: print(linea, file=sys.stderr))
         return 1
     return 0
 

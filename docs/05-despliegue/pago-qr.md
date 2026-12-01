@@ -45,7 +45,7 @@ Antes de activar `baneco` para todos, prueba las credenciales desde la PC:
 pnpm baneco:probar --monto 1
 ```
 
-El comando autentica, genera un QR de Bs 1, lo guarda como PNG en `apps/api/.baneco/` (ignorada por git) y muestra la ruta. Escanéalo y págalo con la aplicación del banco: el comando consulta el estado cada 5 s durante 3 minutos (`pendiente`, `PAGADO` o `anulado`) y al final dice qué variante de la consulta de estado funcionó. Para anular un QR de prueba:
+El comando autentica, genera un QR de Bs 1, lo guarda como PNG en `apps/api/.baneco/` (ignorada por git) y muestra la ruta. Escanéalo y págalo con la aplicación del banco: el comando consulta el estado cada 5 s durante 3 minutos (`pendiente`, `PAGADO` o `anulado`) y al final dice qué variante de la consulta de estado funcionó. Si la autenticación falla, muestra también el `responseCode` y el `message` de la respuesta del banco, y nada más de ella. Para anular un QR de prueba:
 
 ```powershell
 pnpm baneco:probar --anular <qrId>

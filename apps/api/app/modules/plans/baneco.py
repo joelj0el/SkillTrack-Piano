@@ -7,7 +7,8 @@
   el registro solo queda cuál variante funcionó.
 - Nunca se escriben en el registro ni en los errores la llave, la contraseña, la cuenta (en claro
   o cifrada), el token, la imagen del QR ni los cuerpos de respuesta: solo el código HTTP y el
-  responseCode.
+  responseCode. Si falla la autenticación, la excepción lleva aparte el responseCode y el message
+  del banco (`respuesta_banco`), que solo muestra la prueba manual.
 """
 
 import base64
@@ -76,6 +77,20 @@ def pago_recibido(datos: Mapping[str, Any]) -> PagoRecibido:
     )
 
 
+def _codigo_y_mensaje(respuesta: httpx.Response) -> tuple[object, str] | None:
+    """Solo responseCode y message del cuerpo; nada más de la respuesta."""
+    try:
+        datos = respuesta.json()
+    except ValueError:
+        return None
+    if not isinstance(datos, dict):
+        return None
+    codigo, mensaje = campo(datos, "responseCode"), campo(datos, "message")
+    if codigo is None and mensaje is None:
+        return None
+    return codigo, str(mensaje or "")[:200]
+
+
 def _texto(valor: Any) -> str | None:
     return None if valor is None else str(valor)[:20]
 
@@ -135,9 +150,13 @@ class PasarelaBaneco:
                 "password": self._cifrado(self._config.baneco_contrasena.get_secret_value()),
             },
         )
-        token = campo(self._cuerpo(respuesta, "autenticación"), "token")
-        if not isinstance(token, str) or not token:
-            raise BancoNoDisponible("autenticación: sin token")
+        try:
+            token = campo(self._cuerpo(respuesta, "autenticación"), "token")
+            if not isinstance(token, str) or not token:
+                raise BancoNoDisponible("autenticación: sin token")
+        except BancoNoDisponible as error:
+            error.respuesta_banco = _codigo_y_mensaje(respuesta)
+            raise
         self._token = token
         self._token_vence = _vence_del_token(token) or self._reloj() + VIDA_TOKEN_S
 
