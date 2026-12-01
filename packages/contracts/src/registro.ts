@@ -131,3 +131,13 @@ export const RespuestaAvisoQr = z
   .strictObject({ responseCode: z.int(), message: z.string() })
   .meta({ title: "RespuestaAvisoQr" });
 export type RespuestaAvisoQr = z.infer<typeof RespuestaAvisoQr>;
+
+/** Pagos QR confirmados en el mes en curso (hora de La Paz): sin datos de quien paga (ADR-006). */
+export const ResumenPagos = z
+  .strictObject({
+    mes: z.string().regex(/^\d{4}-\d{2}$/),
+    pagos: z.int().min(0),
+    total_bs: z.number().min(0),
+  })
+  .meta({ title: "ResumenPagos" });
+export type ResumenPagos = z.infer<typeof ResumenPagos>;

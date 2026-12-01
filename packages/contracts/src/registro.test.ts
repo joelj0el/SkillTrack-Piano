@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { AvisoPagoQr, ConvenioCodigoNuevo, MiPago, RegistroNuevo } from "./registro.ts";
+import {
+  AvisoPagoQr,
+  ConvenioCodigoNuevo,
+  MiPago,
+  RegistroNuevo,
+  ResumenPagos,
+} from "./registro.ts";
 
 // Datos SINTÉTICOS.
 const registro = {
@@ -100,5 +106,15 @@ describe("registro de compradores (HU-40)", () => {
     };
     expect(MiPago.safeParse(pago).success).toBe(true);
     expect(MiPago.safeParse({ ...pago, qr: { ...qr, estado: "rechazado" } }).success).toBe(false);
+  });
+});
+
+describe("resumen de pagos del mes", () => {
+  it("PU-contracts-40: solo mes, cantidad y total; nunca datos de quien paga", () => {
+    expect(ResumenPagos.parse({ mes: "2026-11", pagos: 2, total_bs: 75.5 }).pagos).toBe(2);
+    expect(() => ResumenPagos.parse({ mes: "noviembre", pagos: 2, total_bs: 1 })).toThrow();
+    expect(() =>
+      ResumenPagos.parse({ mes: "2026-11", pagos: 1, total_bs: 1, senderName: "X" }),
+    ).toThrow();
   });
 });

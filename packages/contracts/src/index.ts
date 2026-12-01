@@ -42,6 +42,7 @@ import {
   MiPago,
   RegistroNuevo,
   RespuestaAvisoQr,
+  ResumenPagos,
 } from "./registro.ts";
 import { Referencia, ReferenciaPublicada, ReferenciaVigente } from "./referencia.ts";
 import { ConjuntoReglas, ReglasPublicadas, ReglasVigentes } from "./reglas.ts";
@@ -115,4 +116,5 @@ export const esquemas = {
   cuenta_pendiente: CuentaPendiente,
   aviso_pago_qr: AvisoPagoQr,
   respuesta_aviso_qr: RespuestaAvisoQr,
+  resumen_pagos: ResumenPagos,
 };
