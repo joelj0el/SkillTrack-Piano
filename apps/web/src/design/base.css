@@ -3155,6 +3155,19 @@ a.tarjeta::after,
   white-space: nowrap;
 }
 
+/* Botones secundarios de los planes: borde azul, que se distingue de la tarjeta de vidrio. */
+.plan-acciones .boton-enlace.secundario {
+  border-color: var(--color-enlace);
+  color: var(--color-enlace);
+}
+
+/* Letras e íconos del mismo azul que el borde, con trazo pleno. */
+.plan-acciones .boton-enlace.secundario svg {
+  color: var(--color-enlace);
+  stroke: currentColor;
+  opacity: 1;
+}
+
 .plan-periodo {
   color: var(--color-texto-suave);
   font-size: var(--texto-cuerpo);
