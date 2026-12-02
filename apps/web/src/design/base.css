@@ -3189,9 +3189,43 @@ label.fila > input[type="radio"] {
   text-align: center;
 }
 
+/* Pago con QR (ADR-006): en el celular, el QR arriba y a un 75 % del ancho; en PC, dos columnas
+   (resumen y pasos a la izquierda, el QR grande a la derecha). */
+.pago-columnas {
+  display: grid;
+  gap: var(--separacion-tarjetas);
+}
+
+.pago-columnas .pago-qr {
+  order: -1;
+}
+
+.pago-columnas > .tarjeta {
+  margin-bottom: 0;
+}
+
+.pago-pasos {
+  display: grid;
+  gap: var(--espacio-2);
+  padding-left: var(--espacio-6);
+}
+
+@media (min-width: 64rem) {
+  .pago-columnas {
+    /* 7 y 5 columnas de la retícula: el resumen a la izquierda y el QR a la derecha. */
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+  }
+
+  .pago-columnas .pago-qr {
+    order: 0;
+  }
+}
+
 .qr-pago {
-  width: var(--tamano-qr);
-  height: var(--tamano-qr);
+  width: min(var(--ancho-qr-celular), var(--tamano-qr));
+  height: auto;
+  aspect-ratio: 1;
   border-radius: var(--radio-md);
   background: var(--color-tecla-blanca);
 }

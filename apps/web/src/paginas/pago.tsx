@@ -1,5 +1,5 @@
 import { MiPago, type QrDePago } from "@skilltrack/contracts";
-import { CircleX, Hourglass, LogOut, QrCode, RefreshCw, TimerOff } from "lucide-react";
+import { CircleX, Download, Hourglass, LogOut, QrCode, RefreshCw, TimerOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorApi, pedir } from "../api.ts";
 import { fechaLegible } from "../componentes.tsx";
@@ -186,53 +186,81 @@ export function PagoConQr({
   const sinImagen = banco && d.qr?.estado === "pendiente" && !d.qr.imagen_png;
   const qr = d.qr && d.qr.estado !== "pagado" && !sinImagen ? d.qr : null;
 
+  // El QR que espera el pago (null si no hay uno pendiente).
+  const pendiente = qr?.estado === "pendiente" ? qr : null;
+
   return (
     <div className="pila-secciones" data-proveedor={d.proveedor}>
-      <div className="tarjeta vidrio" data-pago={d.estado}>
-        <h2>{d.plan}</h2>
-        <dl className="datos">
-          <dt>Institución</dt>
-          <dd>{d.institucion}</dd>
-          <dt>Monto</dt>
-          <dd data-monto="true">{monto}</dd>
-          {d.codigo_convenio && (
+      <div className={pendiente ? "pago-columnas" : undefined}>
+        <div className="tarjeta vidrio pago-resumen" data-pago={d.estado}>
+          <h2>{d.plan}</h2>
+          <dl className="datos">
+            <dt>Institución</dt>
+            <dd>{d.institucion}</dd>
+            <dt>Monto</dt>
+            <dd data-monto="true">{monto}</dd>
+            {d.codigo_convenio && (
+              <>
+                <dt>Convenio</dt>
+                <dd>{d.codigo_convenio}</dd>
+              </>
+            )}
+            {pendiente && (
+              <>
+                <dt>Estado</dt>
+                <dd>
+                  <Chip tono="tiempo" icono={Hourglass}>
+                    {banco ? "Esperando el pago…" : "Pago en verificación"}
+                  </Chip>
+                </dd>
+              </>
+            )}
+          </dl>
+          {pendiente && !pendiente.simulado && (
             <>
-              <dt>Convenio</dt>
-              <dd>{d.codigo_convenio}</dd>
+              <h3>Pasos para pagar</h3>
+              <ol className="pago-pasos">
+                <li>Abre la aplicación de tu banco y elige pagar con QR.</li>
+                <li>
+                  Escanea el código o, si estás en este mismo teléfono, toca «Guardar QR» y súbelo
+                  desde la galería.
+                </li>
+                <li>Revisa que el monto sea {monto} y confirma el pago.</li>
+                <li>Esta pantalla se actualiza sola cuando el banco confirma el pago.</li>
+              </ol>
             </>
           )}
-          {qr?.estado === "pendiente" && (
-            <>
-              <dt>Estado</dt>
-              <dd>
-                <Chip tono="tiempo" icono={Hourglass}>
-                  {banco ? "Esperando el pago…" : "Pago en verificación"}
-                </Chip>
-              </dd>
-            </>
-          )}
-        </dl>
-      </div>
-      {qr?.estado === "pendiente" && (
-        <div className="tarjeta vidrio pago-qr" data-qr={qr.estado}>
-          <CodigoQr qr={qr} monto={monto} />
-          {qr.simulado ? (
-            <p>
-              El pago por QR está en integración con el banco: este código es simulado y no sirve
-              para pagar. El superadministrador verificará tu pago y activará tu cuenta.
-            </p>
-          ) : (
-            <>
-              <p>Escanea el código con la aplicación de tu banco y paga {monto}.</p>
-              <p>Vence el {fechaLegible(qr.vence_en)}.</p>
-              <p className="suave" role="status">
-                Esperando el pago… La pantalla se actualiza sola.
-              </p>
-            </>
-          )}
-          <p className="suave">Transacción: {qr.id_transaccion}</p>
         </div>
-      )}
+        {pendiente && (
+          <div className="tarjeta vidrio pago-qr" data-qr={pendiente.estado}>
+            <CodigoQr qr={pendiente} monto={monto} />
+            {pendiente.simulado ? (
+              <p>
+                El pago por QR está en integración con el banco: este código es simulado y no sirve
+                para pagar. El superadministrador verificará tu pago y activará tu cuenta.
+              </p>
+            ) : (
+              <>
+                <p className="suave" role="status">
+                  Esperando el pago… La pantalla se actualiza sola.
+                </p>
+                <p>Vence el {fechaLegible(pendiente.vence_en)}.</p>
+                {pendiente.imagen_png && (
+                  <a
+                    className="boton-enlace secundario"
+                    href={`data:image/png;base64,${pendiente.imagen_png}`}
+                    download={`qr-skilltrack-${pendiente.id_transaccion}.png`}
+                  >
+                    <Download aria-hidden="true" />
+                    Guardar QR
+                  </a>
+                )}
+              </>
+            )}
+            <p className="suave">Transacción: {pendiente.id_transaccion}</p>
+          </div>
+        )}
+      </div>
       {qr && qr.estado !== "pendiente" && (
         <EstadoVista tipo="vacio" titulo="El QR venció">
           <p>Genera un QR nuevo para pagar {monto}.</p>
@@ -254,17 +282,17 @@ export function PagoConQr({
         </p>
       )}
       <div className="perfil-acciones">
-        {qr?.estado === "pendiente" && !banco && (
+        {pendiente && !banco && (
           <Boton icono={RefreshCw} onClick={() => void verificar(true)}>
             Ya pagué: verificar
           </Boton>
         )}
-        {(!qr || qr.estado !== "pendiente") && d.monto_bs !== null && d.monto_bs > 0 && (
+        {!pendiente && d.monto_bs !== null && d.monto_bs > 0 && (
           <Boton icono={QrCode} cargando={ocupado} onClick={() => void generar()}>
             {qr || sinImagen ? "Generar nuevo QR" : "Pagar con QR"}
           </Boton>
         )}
-        {qr?.estado === "pendiente" && banco && (
+        {pendiente && banco && (
           <Boton
             variante="secundario"
             icono={CircleX}

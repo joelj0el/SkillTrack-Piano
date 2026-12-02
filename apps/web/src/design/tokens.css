@@ -77,7 +77,9 @@
   --tamano-icono-grande: 1.5rem;
   --tamano-insignia: 2.75rem;
   --tamano-ilustracion: 7.5rem;
-  --tamano-qr: 12rem;
+  /* QR de pago: 312 px como máximo (PC) y un 75 % del ancho en el celular. */
+  --tamano-qr: 19.5rem;
+  --ancho-qr-celular: 75vw;
   --escala-conteo: 3;
 
   /* Formas (ADR-003): 8 detalles, 12 botones y campos, 16 tarjetas; chips totalmente redondos. */

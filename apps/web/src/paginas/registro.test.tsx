@@ -266,6 +266,22 @@ describe("registro de compradores y cuenta pendiente de pago (HU-40)", () => {
     }
   });
 
+  it("PU-web-63: con el QR del banco, los pasos para pagar y Guardar QR descargan la imagen", async () => {
+    const qrBanco = { ...QR, simulado: false, imagen_png: "iVBORw0KGgo=" };
+    servidor({
+      "GET /api/auth/me": { estado: 200, cuerpo: yo({ pago_pendiente: true }) },
+      "GET /api/mi-pago": { estado: 200, cuerpo: { ...PAGO, proveedor: "baneco", qr: qrBanco } },
+    });
+    abrir("/pago");
+    const guardar = await screen.findByRole("link", { name: "Guardar QR" });
+    expect(guardar.getAttribute("href")).toBe("data:image/png;base64,iVBORw0KGgo=");
+    expect(guardar.getAttribute("download")).toBe("qr-skilltrack-ST-000001.png");
+    expect(screen.getByRole("heading", { name: "Pasos para pagar" })).toBeDefined();
+    // El QR y el resumen van juntos en dos columnas (en el celular, el QR arriba).
+    expect(document.querySelector(".pago-columnas > .pago-qr")).not.toBeNull();
+    expect(document.querySelector(".pago-columnas > .pago-resumen")).not.toBeNull();
+  });
+
   it("PU-web-51: un QR vencido ofrece generar uno nuevo; si el banco no responde se avisa", async () => {
     const vencido = {
       ...PAGO,
