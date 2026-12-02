@@ -74,25 +74,29 @@ Lucide (licencia ISC), en versión fijada. Son decorativos con `aria-hidden` cua
 
 Cada componente define los estados normal, foco, pulsado, deshabilitado y cargando cuando le corresponden.
 
-| Componente                | Implementación                                                          |
-| ------------------------- | ----------------------------------------------------------------------- |
-| Botón primario            | `<button>` o `Boton`                                                    |
-| Botón secundario          | `button.secundario` o `Boton variante="secundario"`                     |
-| Botón de texto            | `button.texto` o `Boton variante="texto"`                               |
-| Botón de peligro          | `button.peligro` o `Boton variante="peligro"`                           |
-| Enlace con forma de botón | `EnlaceBoton`                                                           |
-| Campo, selector y fecha   | `label` con `input`, `select` o `input[type="date"]`                    |
-| Tarjeta                   | `.tarjeta`                                                              |
-| Lista                     | `.lista`, con aparición escalonada                                      |
-| Chip de estado            | `Chip`                                                                  |
-| Barra superior            | `.barra`: 56 px; el logo lleva al inicio del rol                        |
-| Navegación                | Pestañas inferiores en el celular (hasta 4 y «Más»), menú lateral en PC |
-| Volver y migas de pan     | `.ruta`: en toda pantalla secundaria; migas solo en PC                  |
-| Saludo del inicio         | `Saludo`: una línea de 20 px, seguida del tablero                       |
-| Diálogo                   | `Dialogo`, sobre `<dialog>` nativo                                      |
-| Aviso tipo toast          | `ProveedorAvisos` y `useAviso`                                          |
-| Esqueleto de carga        | `Esqueleto`                                                             |
-| Estados de pantalla       | `EstadoVista`: vacío, error, sin conexión y no evaluable                |
+| Componente                | Implementación                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| Botón primario            | `<button>` o `Boton`                                                                    |
+| Botón secundario          | `button.secundario` o `Boton variante="secundario"`                                     |
+| Botón de texto            | `button.texto` o `Boton variante="texto"`                                               |
+| Botón de peligro          | `button.peligro` o `Boton variante="peligro"`                                           |
+| Enlace con forma de botón | `EnlaceBoton`                                                                           |
+| Campo, selector y fecha   | `label` con `input`, `select` o `input[type="date"]`                                    |
+| Tarjeta                   | `.tarjeta`                                                                              |
+| Lista                     | `.lista`, con aparición escalonada                                                      |
+| Chip de estado            | `Chip`                                                                                  |
+| Barra superior            | `.barra`: 56 px; el logo lleva al inicio del rol                                        |
+| Navegación                | Pestañas inferiores en el celular (hasta 4 y «Más»), menú lateral en PC                 |
+| Volver y migas de pan     | `.ruta`: en toda pantalla secundaria; migas solo en PC                                  |
+| Saludo del inicio         | `Saludo`: una línea de 20 px, seguida del tablero                                       |
+| Diálogo                   | `Dialogo`, sobre `<dialog>` nativo                                                      |
+| Panel lateral             | `PanelLateral`: altas y ediciones; a la derecha en PC, ventana en el celular            |
+| Barra de herramientas     | `BarraHerramientas`: búsqueda y filtros sobre una tabla                                 |
+| Pestañas de página        | `.pestanas-pagina`: secciones de una misma pantalla (Planes · Convenios · Solicitudes)  |
+| Cuadrícula de datos       | `CeldaInteractiva` en `table.cuadricula`: valor escrito, tono, detalle al pasar o tocar |
+| Aviso tipo toast          | `ProveedorAvisos` y `useAviso`                                                          |
+| Esqueleto de carga        | `Esqueleto`                                                                             |
+| Estados de pantalla       | `EstadoVista`: vacío, error, sin conexión y no evaluable                                |
 
 Las ilustraciones son originales, en SVG lineal, y toman sus colores de los tokens.
 

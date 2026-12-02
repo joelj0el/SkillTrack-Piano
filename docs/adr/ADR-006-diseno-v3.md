@@ -67,6 +67,43 @@ Las reglas vigentes que se conservan son tres:
   - En PC sigue el menú lateral.
 - **Bienvenida:** el bloque grande con el teclado se reemplaza por una línea de saludo de 20 px y una frase corta, seguidas del tablero del rol. En PC lleva una ilustración pequeña; en el celular, ninguna. El teclado ilustrado queda solo en la página pública.
 
+### Pantallas (etapa 2)
+
+- **Tablero de inicio por rol:**
+  - estudiante: próxima tarea, avance de hoy, avance semanal y último intento;
+  - docente: resumen del grupo y «Necesitan atención». Entra quien no tiene intentos evaluados recientes o repite un error en la mitad o más de sus últimos intentos (al menos 2). Cada uno con su motivo escrito, en orden alfabético;
+  - administrador: docentes y estudiantes con el límite del plan, estudiantes sin docente y asignaciones vigentes;
+  - superadministrador: un inicio nuevo (`/admin`) con cuentas pendientes de pago, suscripciones activas, solicitudes nuevas y pagos del mes, más accesos rápidos.
+- **Gestión del superadministrador:**
+  - pestañas Planes · Convenios · Solicitudes;
+  - tablas a lo ancho con búsqueda y filtros;
+  - los botones «Nuevo…» arriba a la derecha abren un panel lateral (`PanelLateral`), que en el celular es una ventana. Ningún formulario queda al fondo de la página.
+
+  Usuarios (administrador) sigue el mismo patrón.
+
+- **Mi grupo y la ficha del estudiante:**
+  - las minilíneas pequeñas se reemplazan por una cuadrícula legible (`CeldaInteractiva`): filas por estudiante y columnas por variable, con el valor escrito y su tono, nunca solo el color;
+  - celdas de 48 px de alto (36 como mínimo);
+  - el detalle aparece al pasar el puntero, enfocar o tocar, y al tocar queda fijo con el enlace a la ficha;
+  - filtros de período (últimos N intentos) y de ejercicio;
+  - la tabla equivalente se conserva;
+  - Mi progreso del estudiante usa la misma cuadrícula;
+  - no se usa ninguna biblioteca de gráficos: es SVG y HTML propios.
+- **Sin rankings (DM-17, PA-HU15-02):** el pedido de «orden por columna» se resolvió, con la decisión del autor, como orden solo por nombre (de la A a la Z o al revés) más el filtro «solo quienes tienen este error», que elige a quiénes mostrar sin ordenarlos por cantidad.
+- **API (decisión del autor; sin cambios en la base de datos):**
+  - `GET /tableros/mi-grupo` acepta `ejercicio` (código EJ-nn) y cuenta los últimos N intentos de ese ejercicio;
+  - `GET /admin/pagos/resumen` (contrato `ResumenPagos`) da la cantidad y el total de los pagos QR confirmados en el mes, en hora de La Paz, sin datos de quien paga. Solo el superadministrador lo ve.
+- **Planes:** tarjetas de unos 320 px (tres por fila en PC, apiladas en el celular), precio destacado con el período aparte y una lista corta: cuatro beneficios y el resto al desplegar.
+- **Pago con QR:**
+  - en PC, dos columnas (7 y 5 de la retícula): el resumen (plan, institución, monto, estado y pasos para pagar) y el QR de 312 px con «Esperando el pago…»;
+  - en el celular, el QR va arriba, a un 75 % del ancho;
+  - «Guardar QR» descarga la imagen del banco para pagar desde la aplicación del mismo teléfono.
+- **Otras pantallas:**
+  - la tarea del estudiante pone la tarea y la meta de hoy lado a lado en PC;
+  - las listas ya iban en columnas;
+  - la práctica y los resultados conservan su disposición de pantalla completa;
+  - en el celular, una tabla ancha se desplaza dentro de su contenedor y no ensancha la página.
+
 ## Consecuencias (positivas / negativas / qué cambia en el perfil o en la Sección II)
 
 - **Positivas:**
@@ -82,4 +119,9 @@ Las reglas vigentes que se conservan son tres:
   - Navegación: PU-nav-01 a 07.
   - Medidas reales, retícula y saludo: PU-diseno-05 a 07.
   - Variantes de botón: PU-ui-07.
+  - Tableros por rol y gestión: PU-inicio-01 a 07 y PU-web-58.
+  - Mi grupo, la ficha y Mi progreso: PU-web-59 a 61 y PU-graficos-02 a 06.
+  - API: PU-analytics-05, PU-pagos-01 y 02, y PU-contracts-40.
+  - Planes: PU-web-62.
+  - Pago: PU-web-63 y PU-pago-01.
 - **Sección II:** el apartado del sistema de diseño describe la v3 y remite a este ADR.
