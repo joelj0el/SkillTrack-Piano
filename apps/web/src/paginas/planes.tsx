@@ -21,6 +21,9 @@ export const precioTexto = (p: Pick<Plan, "precio_bs" | "periodo">) =>
 
 export const limiteTexto = (n: number | null) => (n === null ? "—" : String(n));
 
+/** Lista corta (diseño v3): los primeros beneficios a la vista; el resto, al desplegar. */
+const BENEFICIOS_VISIBLES = 4;
+
 function TarjetaPlan({ plan, nivel }: { plan: Plan; nivel: "h2" | "h3" }) {
   const Titulo = nivel;
   const id = useId();
@@ -45,7 +48,7 @@ function TarjetaPlan({ plan, nivel }: { plan: Plan; nivel: "h2" | "h3" }) {
         )}
       </p>
       <ul className="plan-incluye">
-        {plan.beneficios.map((b) => (
+        {plan.beneficios.slice(0, BENEFICIOS_VISIBLES).map((b) => (
           <li key={b}>
             <Check aria-hidden="true" />
             {b}
@@ -57,6 +60,19 @@ function TarjetaPlan({ plan, nivel }: { plan: Plan; nivel: "h2" | "h3" }) {
           {limiteTexto(plan.limite_estudiantes)} estudiantes
         </li>
       </ul>
+      {plan.beneficios.length > BENEFICIOS_VISIBLES && (
+        <details className="plan-mas">
+          <summary>Ver los demás beneficios</summary>
+          <ul className="plan-incluye">
+            {plan.beneficios.slice(BENEFICIOS_VISIBLES).map((b) => (
+              <li key={b}>
+                <Check aria-hidden="true" />
+                {b}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="plan-acciones">
         <Link
           className={["boton-enlace", plan.destacado ? undefined : "secundario"]

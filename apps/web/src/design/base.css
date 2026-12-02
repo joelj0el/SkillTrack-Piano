@@ -2529,7 +2529,7 @@ form + .lista {
 }
 
 .plan-incluye {
-  flex: 1;
+  flex: none;
   display: grid;
   align-content: start;
   gap: var(--espacio-2);
@@ -3139,6 +3139,11 @@ a.tarjeta::after,
 .plan-acciones {
   display: grid;
   gap: var(--espacio-2);
+  margin-top: auto;
+}
+
+.plan-mas {
+  margin-bottom: var(--espacio-4);
 }
 
 .plan-acciones :is(button, .boton-enlace) {

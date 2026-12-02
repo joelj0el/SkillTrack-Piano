@@ -292,3 +292,29 @@ describe("tablero del docente (diseño v3)", () => {
     ]);
   });
 });
+
+describe("planes v3", () => {
+  it("PU-web-62: cada tarjeta muestra una lista corta de beneficios; el resto se despliega", async () => {
+    servidor({
+      "/api/auth/me": { estado: 401, cuerpo: { detail: "Se requiere sesión" } },
+      "/api/planes": {
+        estado: 200,
+        cuerpo: [plan(9, "Completo", false, ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"])],
+      },
+    });
+    abrir("/planes");
+    const [tarjeta] = await screen.findAllByRole("article");
+    const visibles = tarjeta!.querySelectorAll(":scope > .plan-incluye > li");
+    // Cuatro beneficios y el límite de docentes y estudiantes.
+    expect([...visibles].map((li) => li.textContent)).toEqual([
+      "Uno",
+      "Dos",
+      "Tres",
+      "Cuatro",
+      "Hasta — docentes y — estudiantes",
+    ]);
+    const mas = within(tarjeta!).getByText("Ver los demás beneficios").closest("details")!;
+    expect(mas.textContent).toContain("Cinco");
+    expect(mas.textContent).toContain("Seis");
+  });
+});
