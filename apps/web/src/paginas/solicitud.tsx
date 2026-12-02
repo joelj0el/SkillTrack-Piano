@@ -1,11 +1,11 @@
 import { Plan } from "@skilltrack/contracts";
-import { ArrowLeft, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 import { ErrorApi, pedir } from "../api.ts";
 import { Cargado, useCarga } from "../componentes.tsx";
-import { Boton, EnlaceBoton, PaginaCabecera } from "../ui/base.tsx";
+import { Boton, PaginaCabecera } from "../ui/base.tsx";
 
 /** Formulario de solicitud de acceso (reemplaza al correo): lo atiende el superadministrador. */
 export function PaginaSolicitarAcceso() {
@@ -40,9 +40,6 @@ export function PaginaSolicitarAcceso() {
 
   return (
     <section className="pagina-planes">
-      <EnlaceBoton to="/" variante="secundario" icono={ArrowLeft} className="volver">
-        Volver al inicio
-      </EnlaceBoton>
       <PaginaCabecera
         titulo="Solicitar acceso"
         detalle="Déjanos tus datos y te contactaremos para habilitar SkillTrack-Piano en tu clase o institución."

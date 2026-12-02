@@ -4,23 +4,31 @@
 :root {
   color-scheme: light;
 
-  /* Tipografía autoalojada (OFL): Inter para el texto, DM Serif Display para títulos y saludos.
-     Escala 13 / 15 / 17 / 20 / 28 / 34 y 44 solo para portadas (ADR-003). */
+  /* Tipografía (diseño v3, ADR-006): una sola familia, Inter autoalojada (OFL). Tamaños fijos
+     13 / 15 / 17 / 20 y, encima, los semánticos, que en PC (≥ 64rem) crecen: cuerpo 15 → 16,
+     subtítulo 17 → 20, título 20 → 24, título grande 24 → 28. Nada más grande, salvo el número
+     del conteo previo. El texto secundario es de 13 px, salvo para el estudiante (15 px, DS-01). */
   --fuente-texto: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --fuente-titulo: "DM Serif Display", Georgia, "Times New Roman", serif;
   --texto-xs: 0.8125rem;
   --texto-sm: 0.9375rem;
   --texto-md: 1.0625rem;
   --texto-lg: 1.25rem;
-  --texto-xl: 1.75rem;
-  --texto-2xl: 2.125rem;
-  --texto-portada: 2.75rem;
+  --texto-cuerpo: 0.9375rem;
+  --texto-secundario: 0.8125rem;
+  --texto-subtitulo: 1.0625rem;
+  --texto-titulo: 1.25rem;
+  --texto-titulo-grande: 1.5rem;
+  --texto-saludo: 1.25rem;
+  --texto-boton: 0.9375rem;
+  /* Campos de formulario: 16 px, para que el teléfono no amplíe la página al escribir. */
+  --texto-campo: 1rem;
+  /* Excepción (ADR-006): el número del conteo previo se lee a distancia, desde el piano. */
+  --texto-conteo: 2.125rem;
   --peso-normal: 400;
   --peso-medio: 600;
   --peso-fuerte: 700;
   --interlineado: 1.45;
   --interlineado-titulo: 1.25;
-  --interlineado-portada: 1.1;
 
   /* Espaciado: retícula de 4 px. */
   --espacio-1: 0.25rem;
@@ -38,21 +46,40 @@
   --separacion-secciones: var(--espacio-8);
 
   /* Medidas. */
-  --ancho-contenido: 48rem;
-  --ancho-amplio: 72rem;
+  /* PC (ADR-006): contenedor de hasta 1280 px con retícula de 12 columnas; el texto corrido no
+     pasa de --ancho-lectura para que las líneas se lean bien. */
+  --ancho-amplio: 80rem;
+  --ancho-lectura: 45rem;
+  --columnas: 12;
+  --ancho-lista-min: 22rem;
   --ancho-lateral: 16rem;
   --ancho-lateral-recogido: 4.5rem;
   --ancho-formulario: 26rem;
   --ancho-tarjeta-min: 13rem;
+  --ancho-plan: 20rem;
+  --ancho-panel: 30rem;
+  --ancho-busqueda: 22rem;
+  /* Cuadrícula de Mi grupo: ancho mínimo de una celda y del detalle flotante. */
+  --ancho-celda: 7rem;
+  --ancho-detalle: 18rem;
+  /* Área táctil mínima (DS-05): 48 px. Los botones se ven de 44 px (celular) o 40 px (PC) y un
+     recuadro invisible completa el área táctil (ADR-006). */
   --alto-toque: 3rem;
+  --alto-boton: 2.75rem;
   --alto-toque-grande: 3.5rem;
+  /* Navegación del celular (ADR-006): barra superior y pestañas inferiores de 56 px. */
+  --alto-barra: 3.5rem;
+  --alto-pestanas: 3.5rem;
+  --tamano-logo: 1.75rem;
   --alto-tira-teclas: 0.75rem;
   --alto-portada: 15rem;
   --tamano-icono: 1.25rem;
   --tamano-icono-grande: 1.5rem;
   --tamano-insignia: 2.75rem;
   --tamano-ilustracion: 7.5rem;
-  --tamano-qr: 12rem;
+  /* QR de pago: 312 px como máximo (PC) y un 75 % del ancho en el celular. */
+  --tamano-qr: 19.5rem;
+  --ancho-qr-celular: 75vw;
   --escala-conteo: 3;
 
   /* Formas (ADR-003): 8 detalles, 12 botones y campos, 16 tarjetas; chips totalmente redondos. */
@@ -89,7 +116,8 @@
   --calor-3: color-mix(in srgb, var(--color-acento) 30%, var(--color-superficie));
   --calor-4: color-mix(in srgb, var(--color-acento) 40%, var(--color-superficie));
 
-  /* Capas. */
+  /* Capas. El control queda sobre sus vecinos para que su área táctil invisible no quede tapada. */
+  --capa-control: 1;
   --capa-barra: 5;
   --capa-practica: 10;
   --capa-conteo: 20;
@@ -142,6 +170,8 @@
   --color-sobre-acento: #ffffff;
   --color-boton: #0b1f44;
   --color-boton-pulsado: #1e3a8a;
+  /* Contorno del botón principal: lo separa de cualquier superficie, también del vidrio (3:1). */
+  --color-borde-boton: #0b1f44;
   --color-sobre-boton: #ffffff;
   --color-enlace: #1e3a8a;
   --color-foco: #1e3a8a;
@@ -213,6 +243,17 @@
   }
 }
 
+/* PC: la escala semántica crece un paso (ADR-006). */
+@media (min-width: 64rem) {
+  :root {
+    --texto-cuerpo: 1rem;
+    --texto-subtitulo: 1.25rem;
+    --texto-titulo: 1.5rem;
+    --texto-titulo-grande: 1.75rem;
+    --alto-boton: 2.5rem;
+  }
+}
+
 /* Índigo y violeta: lo elige la persona en la barra; el claro es el predeterminado. */
 :root[data-tema="oscuro"] {
   color-scheme: dark;
@@ -247,6 +288,7 @@
   --color-sobre-acento: #0f172a;
   --color-boton: #4f46e5;
   --color-boton-pulsado: #4338ca;
+  --color-borde-boton: #818cf8;
   --color-sobre-boton: #ffffff;
   --color-enlace: #a5b4fc;
   --color-foco: #a5b4fc;

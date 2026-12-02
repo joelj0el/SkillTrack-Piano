@@ -25,17 +25,27 @@ test("PA-HU39-12: el superadministrador gestiona planes y la ventana de inicio l
   test.setTimeout(120_000);
   const nombre = unico("Plan").slice(0, 40);
   await entrar(page, "superadmin.demo", CLAVE_DEMO);
-  await expect(page.getByRole("heading", { level: 1, name: "Planes y convenios" })).toBeVisible();
+  await page.goto("/admin/planes");
+  await expect(page.getByRole("heading", { level: 1, name: "Planes" })).toBeVisible();
+  // Diseño v3: pestañas, tabla con búsqueda y el alta en un panel lateral (nunca al fondo).
+  await expect(page.getByRole("navigation", { name: "Secciones de gestión" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Planes" })).toBeVisible();
   // Los planes de la semilla no tienen precio ni límites: se muestran como "—".
   await expect(page.locator("[data-plan=Institución]")).toContainText("Bs —");
 
-  await page.getByText("Nuevo plan", { exact: true }).click();
-  const formulario = page.getByRole("form", { name: "Nuevo plan" });
+  await page.getByRole("button", { name: "Nuevo plan" }).click();
+  const formulario = page
+    .getByRole("dialog", { name: "Nuevo plan" })
+    .getByRole("form", { name: "Nuevo plan" });
   await formulario.getByLabel("Nombre").fill(nombre);
   await formulario.getByLabel("Descripción").fill("Plan de prueba para una demostración");
   await formulario.getByLabel("Beneficios (uno por línea)").fill("Un beneficio\nOtro beneficio");
   await formulario.getByRole("button", { name: "Crear plan" }).click();
   await expect(page.locator(`[data-plan="${nombre}"]`)).toContainText("Activo");
+  await expect(page.getByRole("dialog", { name: "Nuevo plan" })).toBeHidden();
+  await page.getByLabel("Buscar plan").fill(nombre);
+  await expect(page.locator("[data-plan]")).toHaveCount(1);
+  await page.getByLabel("Buscar plan").fill("");
   await sinErroresGraves(page);
 
   // La página de inicio (sin sesión) lo muestra en la ventana de planes.
@@ -48,9 +58,10 @@ test("PA-HU39-12: el superadministrador gestiona planes y la ventana de inicio l
 
   // Al desactivarlo deja de aparecer en la ruta pública.
   const tarjeta = page.locator(`[data-plan="${nombre}"]`);
-  await tarjeta.getByText(`Editar ${nombre}`).click();
-  await tarjeta.getByLabel(/Activo/).uncheck();
-  await tarjeta.getByRole("button", { name: "Guardar" }).click();
+  await tarjeta.getByRole("button", { name: `Editar ${nombre}` }).click();
+  const edicion = page.getByRole("form", { name: `Editar ${nombre}` });
+  await edicion.getByLabel(/Activo/).uncheck();
+  await edicion.getByRole("button", { name: "Guardar" }).click();
   await expect(tarjeta).toContainText("Inactivo");
   const publicos = await (await anonimo.request.get("/api/planes")).json();
   expect(publicos.map((p: { nombre: string }) => p.nombre)).not.toContain(nombre);
@@ -80,7 +91,7 @@ test("PA-HU39-13: la solicitud de acceso reemplaza al correo y Mi plan muestra e
     .getByRole("link", { name: "Solicitudes" })
     .click();
   const solicitud = page.locator("[data-solicitud]").filter({ hasText: nombre });
-  await expect(solicitud).toContainText("Plan: Institución");
+  await expect(solicitud.locator("[data-plan-solicitado]")).toHaveText("Institución");
   await solicitud.getByRole("button", { name: "Marcar como atendida" }).click();
   await expect(solicitud).toContainText("Atendida");
   await sinErroresGraves(page);

@@ -73,7 +73,7 @@ export function rutaInicial(usuario: UsuarioActual): string {
   if (usuario.pago_pendiente) return "/pago";
   const r = roles(usuario);
   // El superadministrador sin institución gestiona planes, convenios y solicitudes (ADR-004).
-  if (usuario.superadmin && r.size === 0) return "/admin/planes";
+  if (usuario.superadmin && r.size === 0) return "/admin";
   if (r.has("admin_inst")) return "/usuarios";
   if (r.has("docente")) return "/inicio";
   if (r.has("investigador")) return "/investigacion";

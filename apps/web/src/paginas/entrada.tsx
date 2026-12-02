@@ -1,5 +1,5 @@
 import { LONGITUD_MINIMA_CLAVE } from "@skilltrack/contracts";
-import { ArrowLeft, KeyRound, LogIn, LogOut, Mic } from "lucide-react";
+import { KeyRound, LogIn, LogOut, Mic } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { ErrorApi, SinConexion, pedir } from "../api.ts";
@@ -39,9 +39,6 @@ export function Entrar() {
 
   return (
     <div className="entrada-pagina">
-      <EnlaceBoton to="/" variante="secundario" icono={ArrowLeft} className="volver">
-        Volver al inicio
-      </EnlaceBoton>
       <section className="entrada entrada-doble">
         <div className="tarjeta entrada-tarjeta vidrio">
           <div className="entrada-marca">

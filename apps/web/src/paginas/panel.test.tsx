@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App.tsx";
 import { ProveedorSesion } from "../sesion.tsx";
-import { cambioSemanal, intentosPorSemana } from "./panel.tsx";
+import { cambioSemanal, intentosPorSemana, necesitanAtencion } from "./panel.tsx";
 
 type Respuestas = Record<string, { estado: number; cuerpo: unknown }>;
 
@@ -131,7 +131,10 @@ describe("diseño v2: inicio público, panel y menú", () => {
     });
     abrir("/");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "¡Hola, Ana!" })).toBeDefined();
+    const saludo = await screen.findByRole("heading", { level: 1, name: "¡Hola, Ana!" });
+    // Diseño v3: saludo compacto en una línea, sin el bloque grande con el teclado.
+    expect(saludo.closest(".saludo")).not.toBeNull();
+    expect(document.querySelector(".portada, .teclado-perspectiva")).toBeNull();
     const resumen = screen.getByRole("region", { name: "Resumen" });
     expect(within(resumen).getByText("2 de 3")).toBeDefined();
     expect(resumen.querySelector('[data-resumen="pendientes"]')?.textContent).toMatch(/1/);
@@ -145,7 +148,10 @@ describe("diseño v2: inicio público, panel y menú", () => {
       "/api/mis-tareas": { estado: 200, cuerpo: [] },
     });
     abrir("/tareas");
-    const menu = await screen.findByRole("navigation", { name: "Principal" });
+    // El menú lateral (PC); en el celular, las mismas secciones van en pestañas y «Más».
+    const menu = within(await screen.findByRole("complementary")).getByRole("navigation", {
+      name: "Principal",
+    });
     expect(
       within(menu)
         .getAllByRole("link")
@@ -157,7 +163,9 @@ describe("diseño v2: inicio público, panel y menú", () => {
       "/api/auth/me": { estado: 200, cuerpo: usuario("admin_inst") },
     });
     abrir("/perfil");
-    const menuAdmin = await screen.findByRole("navigation", { name: "Principal" });
+    const menuAdmin = within(await screen.findByRole("complementary")).getByRole("navigation", {
+      name: "Principal",
+    });
     expect(
       within(menuAdmin)
         .getAllByRole("link")
@@ -166,10 +174,10 @@ describe("diseño v2: inicio público, panel y menú", () => {
     expect(screen.getByText("Administración", { selector: "dd" })).toBeDefined();
   });
 
-  it("PU-web-35: la entrada tiene Volver al inicio, que lleva a la página pública", async () => {
+  it("PU-web-35: la entrada tiene Volver, que lleva a la página pública", async () => {
     servidor({ "/api/auth/me": { estado: 401, cuerpo: { detail: "Se requiere sesión" } } });
     abrir("/entrar");
-    const volver = await screen.findByRole("link", { name: "Volver al inicio" });
+    const volver = await screen.findByRole("link", { name: "Volver a Inicio" });
     expect(volver.getAttribute("href")).toBe("/");
   });
 
@@ -246,7 +254,9 @@ describe("diseño v2: inicio público, panel y menú", () => {
     expect(document.querySelector(".aplicacion")?.classList.contains("menu-recogido")).toBe(true);
     expect(localStorage.getItem("skilltrack.menu")).toBe("recogido");
     // Recogido, cada ícono conserva su nombre accesible (la etiqueta flotante).
-    const menu = screen.getByRole("navigation", { name: "Principal" });
+    const menu = within(screen.getByRole("complementary")).getByRole("navigation", {
+      name: "Principal",
+    });
     expect(within(menu).getByRole("link", { name: "Usuarios" })).toBeDefined();
     cleanup();
 
@@ -256,5 +266,55 @@ describe("diseño v2: inicio público, panel y menú", () => {
     expect(expandir.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(expandir);
     expect(localStorage.getItem("skilltrack.menu")).toBe("abierto");
+  });
+});
+
+describe("tablero del docente (diseño v3)", () => {
+  it("PU-web-58: necesitan atención quienes no tienen intentos evaluados o repiten un error en la mitad o más; en orden alfabético", () => {
+    const estudiante = (id: number, nombre: string, n: number, errores: [string, number][]) => ({
+      estudiante_id: id,
+      nombre_visible: nombre,
+      intentos_considerados: n,
+      errores: errores.map(([clase, k]) => ({ clase, intentos_con_error: k, indicadores: [] })),
+    });
+    const grupo = {
+      ultimos: 10,
+      estudiantes: [
+        estudiante(1, "Ana", 4, [["ER-B", 2]]),
+        estudiante(2, "Bruno", 0, []),
+        estudiante(3, "Carla", 5, [["ER-A", 2]]),
+        estudiante(4, "Diego", 2, [["ER-C", 1]]),
+      ],
+    } as Parameters<typeof necesitanAtencion>[0];
+    expect(necesitanAtencion(grupo)).toEqual([
+      { id: 1, nombre: "Ana", motivo: "Ritmo: en 2 de sus últimos 4 intentos" },
+      { id: 2, nombre: "Bruno", motivo: "Sin intentos evaluados recientes" },
+    ]);
+  });
+});
+
+describe("planes v3", () => {
+  it("PU-web-62: cada tarjeta muestra una lista corta de beneficios; el resto se despliega", async () => {
+    servidor({
+      "/api/auth/me": { estado: 401, cuerpo: { detail: "Se requiere sesión" } },
+      "/api/planes": {
+        estado: 200,
+        cuerpo: [plan(9, "Completo", false, ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"])],
+      },
+    });
+    abrir("/planes");
+    const [tarjeta] = await screen.findAllByRole("article");
+    const visibles = tarjeta!.querySelectorAll(":scope > .plan-incluye > li");
+    // Cuatro beneficios y el límite de docentes y estudiantes.
+    expect([...visibles].map((li) => li.textContent)).toEqual([
+      "Uno",
+      "Dos",
+      "Tres",
+      "Cuatro",
+      "Hasta — docentes y — estudiantes",
+    ]);
+    const mas = within(tarjeta!).getByText("Ver los demás beneficios").closest("details")!;
+    expect(mas.textContent).toContain("Cinco");
+    expect(mas.textContent).toContain("Seis");
   });
 });

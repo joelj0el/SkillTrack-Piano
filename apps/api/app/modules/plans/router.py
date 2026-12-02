@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.contracts_gen.aviso_pago_qr import AvisoPagoQr
 from app.contracts_gen.convenio_codigo import ConvenioCodigo as ConvenioDto
@@ -28,6 +28,7 @@ from app.contracts_gen.plan_cambio import PlanCambio
 from app.contracts_gen.plan_nuevo import PlanNuevo
 from app.contracts_gen.registro_nuevo import RegistroNuevo
 from app.contracts_gen.respuesta_aviso_qr import RespuestaAvisoQr
+from app.contracts_gen.resumen_pagos import ResumenPagos
 from app.contracts_gen.solicitud_acceso import SolicitudAcceso as SolicitudDto
 from app.contracts_gen.solicitud_acceso_nueva import SolicitudAccesoNueva
 from app.contracts_gen.suscripcion import Suscripcion as SuscripcionDto
@@ -383,6 +384,24 @@ def cuentas_pendientes(_: Superadmin, db: Db, instante: Ahora) -> list[CuentaPen
             )
         )
     return cuentas
+
+
+@router.get("/admin/pagos/resumen", response_model=ResumenPagos)
+def resumen_de_pagos(_: Superadmin, db: Db, instante: Ahora) -> ResumenPagos:
+    """Pagos QR confirmados en el mes en curso (hora de La Paz): cantidad y total, sin datos de
+    quien paga. Indicador del tablero del superadministrador (diseño v3, ADR-006)."""
+    hoy = hoy_local(instante)
+    desde = datetime(hoy.year, hoy.month, 1, tzinfo=ZONA_LOCAL)
+    siguiente = date(hoy.year + hoy.month // 12, hoy.month % 12 + 1, 1)
+    hasta = datetime.combine(siguiente, time(), tzinfo=ZONA_LOCAL)
+    cantidad, total = db.execute(
+        select(func.count(PagoQr.id), func.coalesce(func.sum(PagoQr.monto_bs), 0)).where(
+            PagoQr.estado == "pagado",
+            PagoQr.confirmado_en >= desde,
+            PagoQr.confirmado_en < hasta,
+        )
+    ).one()
+    return ResumenPagos(mes=f"{hoy:%Y-%m}", pagos=cantidad, total_bs=float(total))
 
 
 @router.post("/admin/suscripciones/{suscripcion_id}/activar", response_model=SuscripcionDto)

@@ -16,7 +16,7 @@ test("PA-HU14-01: la tarea asignada aparece en Mis tareas del estudiante con sus
   const plazo = enDias(7);
 
   await entrar(page, docente, CLAVE_NUEVA);
-  await page.getByRole("link", { name: new RegExp(`Persona ${estudiante}`) }).click();
+  await page.getByRole("link", { name: `Ver la ficha de Persona ${estudiante}` }).click();
   const formulario = page.getByRole("form", { name: "Asignar tarea" });
   await formulario.getByLabel("Ejercicio").selectOption({ label: "EJ-01 · Escala de Do mayor" });
   await formulario.getByLabel("Manos").selectOption("juntas");

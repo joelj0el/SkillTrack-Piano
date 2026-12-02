@@ -1,6 +1,6 @@
 # ADR-003 — Diseño v2: tamaño de portada, radios, fuentes autoalojadas y vidrio
 
-**Estado:** aceptado (autor) · **Fecha:** 2026-11-23 · **Códigos:** DS-01, DS-04, DS-06, RNF-16 · **Visto bueno de la tutora:** pendiente
+**Estado:** aceptado (autor); tipografía y portada reemplazadas por [ADR-006](ADR-006-diseno-v3.md) · **Fecha:** 2026-11-23 · **Códigos:** DS-01, DS-04, DS-06, RNF-16 · **Visto bueno de la tutora:** pendiente
 
 ## Contexto
 

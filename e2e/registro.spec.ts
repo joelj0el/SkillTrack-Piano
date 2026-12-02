@@ -78,7 +78,7 @@ test("PA-HU40-09: elegir plan → registrarse → pagar (simulado) → activar �
     const ventana = page.getByRole("dialog", { name: "Planes" });
     await ventana.getByRole("link", { name: `Elegir el plan ${plan.nombre}` }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Crear tu cuenta" })).toBeVisible();
-    await expect(page.getByLabel("Plan")).toHaveValue(String(plan.id));
+    await expect(page.getByRole("combobox", { name: /^Plan/ })).toHaveValue(String(plan.id));
 
     // Registrarse como institución.
     await page.getByLabel("Represento a una institución").check();
@@ -190,7 +190,7 @@ test("PA-HU40-10: inicio con Iniciar sesión y Empezar ahora, textos legales y a
     await asistente.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Usuarios" })).toBeVisible();
     // Su primer estudiante quedó asignado a él.
-    await expect(page.getByRole("list", { name: "Asignaciones" })).toContainText(
+    await expect(page.getByRole("table", { name: "Asignaciones" })).toContainText(
       "Estudiante de prueba",
     );
 

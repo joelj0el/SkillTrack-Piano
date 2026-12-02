@@ -29,6 +29,19 @@ describe("componentes base", () => {
     expect(screen.getByRole("button", { name: "Dos" }).className).toBe("peligro");
   });
 
+  it("PU-ui-07: tres variantes claras: principal, secundario y de texto", () => {
+    render(
+      <>
+        <Boton>Principal</Boton>
+        <Boton variante="secundario">Secundario</Boton>
+        <Boton variante="texto">Texto</Boton>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Principal" }).className).toBe("");
+    expect(screen.getByRole("button", { name: "Secundario" }).className).toBe("secundario");
+    expect(screen.getByRole("button", { name: "Texto" }).className).toBe("texto");
+  });
+
   it("PU-ui-03: un chip siempre lleva icono y texto", () => {
     render(
       <Chip tono="correcto" icono={Check}>

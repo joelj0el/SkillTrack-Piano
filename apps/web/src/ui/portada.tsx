@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
+import { LogoTeclas } from "./ilustraciones.tsx";
 
 /**
  * Teclado en perspectiva para portadas y para el panel de la entrada. Ilustración propia en SVG
@@ -100,6 +101,33 @@ export function Portada({
       </div>
       <TecladoPerspectiva className="portada-teclado" />
     </section>
+  );
+}
+
+/**
+ * Saludo del inicio (diseño v3, ADR-006): una línea de 20 px como máximo, una frase corta y la
+ * acción principal; en PC, una ilustración pequeña. Enseguida viene el tablero del rol.
+ */
+export function Saludo({
+  titulo,
+  frase,
+  accion,
+}: {
+  titulo: string;
+  frase: ReactNode;
+  accion?: ReactNode;
+}) {
+  return (
+    <header className="saludo">
+      <span className="saludo-ilustracion" aria-hidden="true">
+        <LogoTeclas />
+      </span>
+      <div className="saludo-texto">
+        <h1>{titulo}</h1>
+        <p className="saludo-frase">{frase}</p>
+      </div>
+      {accion && <div className="saludo-accion">{accion}</div>}
+    </header>
   );
 }
 

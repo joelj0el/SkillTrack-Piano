@@ -27,7 +27,7 @@ import { Cargado, NOMBRE_MANOS, fechaLegible, useCarga } from "../componentes.ts
 import { NOMBRE_NIVEL, NOMBRE_VARIABLE } from "../captura/resultados.ts";
 import { useSesion } from "../sesion.tsx";
 import { EnlaceBoton, EstadoVista } from "../ui/base.tsx";
-import { Portada, SeccionCabecera, TarjetaResumen } from "../ui/portada.tsx";
+import { Saludo as SaludoCompacto, SeccionCabecera, TarjetaResumen } from "../ui/portada.tsx";
 import { serieSemanal } from "../graficos/datos.ts";
 import { MiniTendencia } from "../graficos/graficos.tsx";
 import { intentosDelEstudiante } from "../graficos/intentos.ts";
@@ -80,10 +80,43 @@ export const primerNombre = (nombre: string) =>
     .split(/\s+/)
     .find((p) => !p.endsWith(".")) ?? nombre;
 
+/** Proporción mínima de intentos con el mismo error para avisar al docente. */
+const PROPORCION_ATENCION = 0.5;
+const MINIMO_INTENTOS_ATENCION = 2;
+
+/**
+ * Estudiantes que necesitan atención (diseño v3): sin intentos evaluados recientes, o con un
+ * error que se repite en la mitad o más de sus últimos intentos (al menos 2). Se listan en el
+ * orden alfabético del grupo, con el motivo escrito: nunca se ordenan por sus errores.
+ */
+export function necesitanAtencion(
+  grupo: MiGrupo,
+): { id: number; nombre: string; motivo: string }[] {
+  return grupo.estudiantes.flatMap((e) => {
+    const base = { id: e.estudiante_id, nombre: e.nombre_visible };
+    if (e.intentos_considerados === 0) {
+      return [{ ...base, motivo: "Sin intentos evaluados recientes" }];
+    }
+    const repetidos = e.errores.filter(
+      (x) =>
+        x.intentos_con_error >= MINIMO_INTENTOS_ATENCION &&
+        x.intentos_con_error / e.intentos_considerados >= PROPORCION_ATENCION,
+    );
+    if (repetidos.length === 0) return [];
+    const motivo = repetidos
+      .map(
+        (x) =>
+          `${NOMBRE_VARIABLE[x.clase as Clase]}: en ${x.intentos_con_error} de sus últimos ${e.intentos_considerados} intentos`,
+      )
+      .join(" · ");
+    return [{ ...base, motivo }];
+  });
+}
+
 function Saludo({ frase, accion }: { frase: string; accion: ReactNode }) {
   const { estado } = useSesion();
   const nombre = estado.tipo === "activo" ? primerNombre(estado.usuario.nombre_visible) : "";
-  return <Portada titulo={`¡Hola, ${nombre}!`} frase={<p>{frase}</p>} accion={accion} />;
+  return <SaludoCompacto titulo={`¡Hola, ${nombre}!`} frase={frase} accion={accion} />;
 }
 
 function UltimaCalificacion({
@@ -170,15 +203,11 @@ export function PanelEstudiante() {
                 frase="La música también se aprende con constancia."
                 accion={
                   proxima ? (
-                    <EnlaceBoton
-                      to={`/practicar/${proxima.id}`}
-                      icono={Play}
-                      className="boton-portada"
-                    >
+                    <EnlaceBoton to={`/practicar/${proxima.id}`} icono={Play}>
                       Continuar práctica
                     </EnlaceBoton>
                   ) : (
-                    <EnlaceBoton to="/catalogo" icono={BookOpen} className="boton-portada">
+                    <EnlaceBoton to="/catalogo" icono={BookOpen}>
                       Ver ejercicios
                     </EnlaceBoton>
                   )
@@ -187,11 +216,9 @@ export function PanelEstudiante() {
               <section className="resumen" aria-label="Resumen">
                 <TarjetaResumen
                   icono={ClipboardList}
-                  etiqueta="Tareas pendientes"
-                  valor={pendientes.length}
-                  detalle={
-                    proxima ? `La próxima: ${proxima.ejercicio.nombre}` : "Ninguna por ahora"
-                  }
+                  etiqueta="Próxima tarea"
+                  valor={proxima ? proxima.ejercicio.nombre : "Ninguna por ahora"}
+                  detalle={`${pendientes.length} ${pendientes.length === 1 ? "tarea pendiente" : "tareas pendientes"}${proxima ? ` · plazo ${fechaLegible(proxima.fecha_limite)}` : ""}`}
                   data-resumen="pendientes"
                 />
                 <TarjetaResumen
@@ -203,7 +230,7 @@ export function PanelEstudiante() {
                 />
                 <TarjetaResumen
                   icono={CalendarCheck}
-                  etiqueta="Intentos esta semana"
+                  etiqueta="Avance semanal: intentos"
                   valor={semana.esta}
                   detalle={cambioSemanal(semana)}
                   grafico={
@@ -258,6 +285,31 @@ function IntentosDelGrupo({ ids }: { ids: number[] }) {
   );
 }
 
+/** Quiénes necesitan atención y por qué; enlaza a su ficha. */
+function Atencion({ grupo }: { grupo: MiGrupo }) {
+  const lista = necesitanAtencion(grupo);
+  if (lista.length === 0) {
+    return (
+      <p className="suave" data-atencion="ninguno">
+        Nadie necesita atención por ahora: todos tienen intentos evaluados y ningún error se repite
+        en la mitad o más de sus últimos intentos.
+      </p>
+    );
+  }
+  return (
+    <ul className="lista" aria-label="Necesitan atención">
+      {lista.map((e) => (
+        <li key={e.id}>
+          <Link className="tarjeta" to={`/estudiantes/${e.id}`} data-atencion={e.id}>
+            <span className="tarjeta-titulo">{e.nombre}</span>
+            <span className="suave">{e.motivo}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function PanelDocente() {
   const { carga } = useCarga(
     () =>
@@ -285,7 +337,7 @@ export function PanelDocente() {
               <Saludo
                 frase="Acompaña la práctica de tus estudiantes, intento a intento."
                 accion={
-                  <EnlaceBoton to="/estudiantes" icono={GraduationCap} className="boton-portada">
+                  <EnlaceBoton to="/estudiantes" icono={GraduationCap}>
                     Ver mis estudiantes
                   </EnlaceBoton>
                 }
@@ -318,8 +370,13 @@ export function PanelDocente() {
                 />
               </section>
               <SeccionCabecera
-                titulo="Tus estudiantes"
+                titulo="Necesitan atención"
                 enlace={<Link to="/mi-grupo">Ver el grupo</Link>}
+              />
+              <Atencion grupo={grupo} />
+              <SeccionCabecera
+                titulo="Tus estudiantes"
+                enlace={<Link to="/estudiantes">Ver todos</Link>}
               />
               {estudiantes.length === 0 ? (
                 <EstadoVista tipo="vacio" titulo="Sin estudiantes por ahora">

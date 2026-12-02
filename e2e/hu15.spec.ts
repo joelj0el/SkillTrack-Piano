@@ -77,13 +77,16 @@ test.describe("tableros descriptivos (HU-15)", () => {
     await page.getByRole("link", { name: "Mi grupo" }).click();
     const fila = page.locator(`[data-estudiante="${par.estudianteId}"]`);
     await expect(fila.locator("th")).toContainText("3 intentos");
-    await expect(fila.locator("[data-clase=ER-B]")).toHaveText("En 2 de 3 · Tropiezo o pausa");
-    await expect(fila.locator("[data-clase=ER-C]")).toHaveText("En 1 de 3 · Dedo incorrecto");
-    await expect(fila.locator("[data-clase=ER-A]")).toHaveText("—");
+    await expect(fila.locator("[data-clase=ER-B] .celda-valor")).toHaveText("En 2 de 3");
+    await expect(fila.locator("[data-clase=ER-B] .celda-apoyo")).toHaveText("Tropiezo o pausa");
+    await expect(fila.locator("[data-clase=ER-C] .celda-valor")).toHaveText("En 1 de 3");
+    await expect(fila.locator("[data-clase=ER-C] .celda-apoyo")).toHaveText("Dedo incorrecto");
+    await expect(fila.locator("[data-clase=ER-A] .celda-valor")).toHaveText("—");
 
     await page.getByLabel("Últimos intentos").selectOption("5");
     await expect(page.getByLabel("Últimos intentos")).toHaveValue("5");
-    await expect(fila.locator("[data-clase=ER-B]")).toHaveText("En 2 de 3 · Tropiezo o pausa");
+    await expect(fila.locator("[data-clase=ER-B] .celda-valor")).toHaveText("En 2 de 3");
+    await expect(fila.locator("[data-clase=ER-B] .celda-apoyo")).toHaveText("Tropiezo o pausa");
     await expect(page.locator("main")).not.toContainText(
       /puesto|posición|puntaje|estrella|★|mejor estudiante|peor/i,
     );

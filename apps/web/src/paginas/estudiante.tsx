@@ -222,12 +222,21 @@ export function DetalleTarea() {
                 </EnlaceBoton>
               }
             />
-            <ResumenTarea tarea={tarea} />
-            <p>
-              <Link to={`/catalogo/${tarea.ejercicio.codigo}`}>Ver el ejercicio</Link>
-            </p>
-            <h2>Hoy</h2>
-            <MetaDelDia avance={avance} />
+            {/* Diseño v3: en PC, la tarea y la meta de hoy lado a lado (8 y 4 columnas). */}
+            <div className="reticula">
+              <div className="col-8">
+                <ResumenTarea tarea={tarea} />
+                <p>
+                  <Link to={`/catalogo/${tarea.ejercicio.codigo}`}>Ver el ejercicio</Link>
+                </p>
+              </div>
+              <section className="col-4" aria-labelledby="t-hoy">
+                <h2 id="t-hoy" className="titulo-junto">
+                  Hoy
+                </h2>
+                <MetaDelDia avance={avance} />
+              </section>
+            </div>
             <h2>Mis intentos</h2>
             <ListaIntentos avance={avance} />
             <h2>Observaciones de tu docente</h2>

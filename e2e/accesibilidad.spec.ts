@@ -63,7 +63,7 @@ async function administracion(page: Page): Promise<void> {
   test.setTimeout(120_000);
   await entrar(page, "admin.demo", CLAVE_DEMO);
   await page.goto("/usuarios");
-  await expect(page.getByRole("list", { name: "Personas" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Personas" })).toBeVisible();
   await revisar(page, "usuarios en el móvil");
   await page.setViewportSize(ESCRITORIO);
   await revisar(page, "usuarios en el escritorio");

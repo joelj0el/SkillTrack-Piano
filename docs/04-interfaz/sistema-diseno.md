@@ -1,8 +1,8 @@
-# Sistema de diseño v2: "Azul marino y crema" e "Índigo y violeta"
+# Sistema de diseño v3: "Azul marino y crema" e "Índigo y violeta"
 
-La interfaz de SkillTrack-Piano toma su identidad del teclado. En el modo claro, fondo crema, menú lateral azul marino y el dorado solo como acento decorativo; en el oscuro, fondo azul noche con índigo y violeta. Las portadas llevan un teclado ilustrado en perspectiva. El tono es elegante, musical y académico. No hay elementos de juego, estrellas, rachas, niveles ni puntajes globales.
+La interfaz de SkillTrack-Piano toma su identidad del teclado. En el modo claro, fondo crema, menú lateral azul marino y el dorado solo como acento decorativo; en el oscuro, fondo azul noche con índigo y violeta. La página pública lleva un teclado ilustrado en perspectiva. El tono es elegante, musical y académico. No hay elementos de juego, estrellas, rachas, niveles ni puntajes globales.
 
-La v2 reemplaza a la v0 "Marfil y ébano"; las ampliaciones de la escala y los radios, las fuentes autoalojadas y el uso del vidrio están en [ADR-003](../adr/ADR-003-diseno-v2.md).
+La v3 conserva la paleta, los radios y el vidrio de la v2 ([ADR-003](../adr/ADR-003-diseno-v2.md)) y cambia la tipografía, los botones, el uso del espacio en PC, la navegación y la bienvenida ([ADR-006](../adr/ADR-006-diseno-v3.md)). Las capturas antes y después están en `capturas/v3/`.
 
 La fuente de verdad son `apps/web/src/design/tokens.css` y `apps/web/src/design/base.css`. La ruta `/design` muestra todos los tokens y componentes en funcionamiento.
 
@@ -19,19 +19,21 @@ La fuente de verdad son `apps/web/src/design/tokens.css` y `apps/web/src/design/
 
 ### Tipografía
 
-Inter para el texto y DM Serif Display para títulos de pantalla, saludos y cifras de portada, ambas autoalojadas (OFL). Escala y pesos: El interlineado es 1,45 en los textos de 13 a 17 px y 1,25 en los de 20 a 34 px.
+Una sola familia, Inter, autoalojada (OFL). Los tamaños semánticos crecen un paso en PC (≥ 64rem). El interlineado es 1,45 en el texto y 1,25 en los títulos (ADR-006).
 
-| Token             | Tamaño | Uso                                                      |
-| ----------------- | ------ | -------------------------------------------------------- |
-| `--texto-xs`      | 13 px  | Solo metadatos del docente o del investigador            |
-| `--texto-sm`      | 15 px  | Texto secundario; es el mínimo para el estudiante        |
-| `--texto-md`      | 17 px  | Texto principal                                          |
-| `--texto-lg`      | 20 px  | Subtítulos                                               |
-| `--texto-xl`      | 28 px  | Títulos de pantalla                                      |
-| `--texto-2xl`     | 34 px  | Cifras destacadas; el conteo previo se amplía con escala |
-| `--texto-portada` | 44 px  | Solo el título de las portadas (ADR-003)                 |
+| Token                   | Celular | PC    | Uso                                                      |
+| ----------------------- | ------- | ----- | -------------------------------------------------------- |
+| `--texto-secundario`    | 13 px   | 13 px | Texto secundario; 15 px en las pantallas del estudiante  |
+| `--texto-cuerpo`        | 15 px   | 16 px | Texto principal                                          |
+| `--texto-subtitulo`     | 17 px   | 20 px | Subtítulos y títulos de tarjeta                          |
+| `--texto-titulo`        | 20 px   | 24 px | Títulos de sección y cifras de resumen                   |
+| `--texto-titulo-grande` | 24 px   | 28 px | Título de pantalla (`h1`) y precios                      |
+| `--texto-saludo`        | 20 px   | 20 px | Saludo del inicio                                        |
+| `--texto-boton`         | 15 px   | 15 px | Botones                                                  |
+| `--texto-campo`         | 16 px   | 16 px | Campos de formulario (el teléfono no amplía la página)   |
+| `--texto-conteo`        | 34 px   | 34 px | Solo el número del conteo previo, que se lee a distancia |
 
-Los pesos son 400, 600 y 700 (`--peso-normal`, `--peso-medio` y `--peso-fuerte`).
+Los tamaños fijos `--texto-xs` (13), `--texto-sm` (15), `--texto-md` (17) y `--texto-lg` (20) quedan para casos puntuales. Los pesos son 400, 600 y 700 (`--peso-normal`, `--peso-medio` y `--peso-fuerte`); los títulos van en 700.
 
 ### Espaciado, radios y sombras
 
@@ -39,7 +41,9 @@ Los pesos son 400, 600 y 700 (`--peso-normal`, `--peso-medio` y `--peso-fuerte`)
 - **Radios (ADR-003):** 8 px en detalles (`--radio-sm`), 12 px en botones y campos (`--radio-md`), 16 px en tarjetas, portadas y vidrio (`--radio-lg`); los chips son totalmente redondos (`--radio-completo`).
 - **Vidrio:** solo en inicio, entrada, paneles y resultados (`.vidrio`); siempre con un color sólido de respaldo que cumple AA. Nunca en la calibración ni en la práctica.
 - **Sombras:** tres niveles suaves (`--sombra-1` a `--sombra-3`), con valores propios en el modo oscuro.
-- **Áreas táctiles:** al menos 48 px (`--alto-toque`). "Cancelar" durante la ejecución mide al menos 56 px (`--alto-toque-grande`) y queda lejos de los bordes.
+- **Botones (ADR-006):** se ven de 44 px en el celular y de 40 px en PC (`--alto-boton`), con texto de 15 px en peso 600 y relleno horizontal de 16 px. Ocupan todo el ancho solo en los formularios del celular.
+- **Áreas táctiles:** al menos 48 px (`--alto-toque`); en los botones, un recuadro invisible completa la diferencia. "Cancelar" durante la ejecución mide al menos 56 px (`--alto-toque-grande`) y queda lejos de los bordes.
+- **PC:** contenedor de hasta 1280 px (`--ancho-amplio`) con retícula de 12 columnas (`.reticula` y `.col-4`, `.col-6`, `.col-8`). Las listas de tarjetas van en dos o tres columnas y los formularios ponen dos campos cortos por fila. El texto corrido no pasa de `--ancho-lectura`.
 
 ### Color
 
@@ -53,7 +57,7 @@ Paleta completa en claro y en oscuro: neutros crema (claro) o azul noche (oscuro
 | Mano y dedo  | `--color-mano`, `--color-mano-fondo`                 | Mano o digitación (ER-C a ER-F)              | Hand           |
 | No evaluable | `--color-no-evaluable`, `--color-no-evaluable-fondo` | No se pudo analizar con suficiente confianza | EyeOff         |
 
-`pnpm design:contraste` comprueba cada par de texto y fondo según WCAG 2.2 AA: 4,5:1 para el texto y 3:1 para los componentes. Se ejecuta en la integración continua y falla si un par no cumple en alguno de los dos temas.
+`pnpm design:contraste` comprueba cada par de texto y fondo según WCAG 2.2 AA: 4,5:1 para el texto y 3:1 para los componentes. Sobre el vidrio, mezcla la superficie translúcida con cada fondo posible y toma el peor caso. El botón principal tiene un contorno propio (`--color-borde-boton`). Se ejecuta en la integración continua y falla si un par no cumple en alguno de los dos temas.
 
 ### Movimiento
 
@@ -70,22 +74,29 @@ Lucide (licencia ISC), en versión fijada. Son decorativos con `aria-hidden` cua
 
 Cada componente define los estados normal, foco, pulsado, deshabilitado y cargando cuando le corresponden.
 
-| Componente                | Implementación                                           |
-| ------------------------- | -------------------------------------------------------- |
-| Botón primario            | `<button>` o `Boton`                                     |
-| Botón secundario          | `button.secundario` o `Boton variante="secundario"`      |
-| Botón de peligro          | `button.peligro` o `Boton variante="peligro"`            |
-| Enlace con forma de botón | `EnlaceBoton`                                            |
-| Campo, selector y fecha   | `label` con `input`, `select` o `input[type="date"]`     |
-| Tarjeta                   | `.tarjeta`                                               |
-| Lista                     | `.lista`, con aparición escalonada                       |
-| Chip de estado            | `Chip`                                                   |
-| Barra superior            | `.barra`                                                 |
-| Navegación                | Inferior en el móvil y lateral en el escritorio          |
-| Diálogo                   | `Dialogo`, sobre `<dialog>` nativo                       |
-| Aviso tipo toast          | `ProveedorAvisos` y `useAviso`                           |
-| Esqueleto de carga        | `Esqueleto`                                              |
-| Estados de pantalla       | `EstadoVista`: vacío, error, sin conexión y no evaluable |
+| Componente                | Implementación                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| Botón primario            | `<button>` o `Boton`                                                                    |
+| Botón secundario          | `button.secundario` o `Boton variante="secundario"`                                     |
+| Botón de texto            | `button.texto` o `Boton variante="texto"`                                               |
+| Botón de peligro          | `button.peligro` o `Boton variante="peligro"`                                           |
+| Enlace con forma de botón | `EnlaceBoton`                                                                           |
+| Campo, selector y fecha   | `label` con `input`, `select` o `input[type="date"]`                                    |
+| Tarjeta                   | `.tarjeta`                                                                              |
+| Lista                     | `.lista`, con aparición escalonada                                                      |
+| Chip de estado            | `Chip`                                                                                  |
+| Barra superior            | `.barra`: 56 px; el logo lleva al inicio del rol                                        |
+| Navegación                | Pestañas inferiores en el celular (hasta 4 y «Más»), menú lateral en PC                 |
+| Volver y migas de pan     | `.ruta`: en toda pantalla secundaria; migas solo en PC                                  |
+| Saludo del inicio         | `Saludo`: una línea de 20 px, seguida del tablero                                       |
+| Diálogo                   | `Dialogo`, sobre `<dialog>` nativo                                                      |
+| Panel lateral             | `PanelLateral`: altas y ediciones; a la derecha en PC, ventana en el celular            |
+| Barra de herramientas     | `BarraHerramientas`: búsqueda y filtros sobre una tabla                                 |
+| Pestañas de página        | `.pestanas-pagina`: secciones de una misma pantalla (Planes · Convenios · Solicitudes)  |
+| Cuadrícula de datos       | `CeldaInteractiva` en `table.cuadricula`: valor escrito, tono, detalle al pasar o tocar |
+| Aviso tipo toast          | `ProveedorAvisos` y `useAviso`                                                          |
+| Esqueleto de carga        | `Esqueleto`                                                                             |
+| Estados de pantalla       | `EstadoVista`: vacío, error, sin conexión y no evaluable                                |
 
 Las ilustraciones son originales, en SVG lineal, y toman sus colores de los tokens.
 

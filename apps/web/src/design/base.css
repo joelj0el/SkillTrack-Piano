@@ -14,7 +14,7 @@ body {
   margin: 0;
   min-height: 100dvh;
   font-family: var(--fuente-texto);
-  font-size: var(--texto-md);
+  font-size: var(--texto-cuerpo);
   font-weight: var(--peso-normal);
   line-height: var(--interlineado);
   color: var(--color-texto);
@@ -38,19 +38,18 @@ h3 {
 }
 
 h1 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
 }
 
 h2 {
-  font-size: var(--texto-lg);
+  font-size: var(--texto-titulo);
   font-weight: var(--peso-medio);
   margin: var(--separacion-secciones) 0 var(--espacio-4);
 }
 
 h3 {
-  font-size: var(--texto-md);
+  font-size: var(--texto-subtitulo);
   font-weight: var(--peso-medio);
   margin: var(--espacio-4) 0 var(--espacio-1);
 }
@@ -70,7 +69,7 @@ ul {
 }
 
 code {
-  font-size: var(--texto-md);
+  font-size: var(--texto-cuerpo);
   font-weight: var(--peso-fuerte);
 }
 
@@ -94,6 +93,11 @@ svg {
   min-height: 100dvh;
 }
 
+/* DS-01: lo que lee el estudiante no baja de 15 px; el texto secundario también. */
+.aplicacion[data-estudiante] {
+  --texto-secundario: var(--texto-sm);
+}
+
 .barra {
   position: sticky;
   top: 0;
@@ -107,24 +111,25 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: var(--espacio-3);
-  max-width: var(--ancho-amplio);
+  min-height: var(--alto-barra);
+  max-width: calc(var(--ancho-amplio) + 2 * var(--margen-lateral));
   margin: 0 auto;
-  padding: var(--espacio-2) var(--margen-lateral);
+  padding: 0 var(--margen-lateral);
 }
 
 .marca {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-2);
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-lg);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-fuerte);
   color: var(--color-texto);
 }
 
 .marca svg {
-  width: var(--espacio-8);
-  height: var(--espacio-8);
+  width: var(--tamano-logo);
+  height: var(--tamano-logo);
 }
 
 .barra-acciones {
@@ -140,24 +145,275 @@ svg {
 }
 
 .contenedor {
-  max-width: calc(var(--ancho-contenido) + 2 * var(--margen-lateral));
+  max-width: calc(var(--ancho-amplio) + 2 * var(--margen-lateral));
   margin: 0 auto;
   padding: var(--espacio-6) var(--margen-lateral) var(--espacio-12);
 }
 
-.contenedor:has(> .panel, > .publica, > .entrada-pagina, > .pagina-planes) {
-  max-width: calc(var(--ancho-amplio) + 2 * var(--margen-lateral));
+/* Retícula de 12 columnas (ADR-006): en el celular todo se apila; en PC, cada bloque ocupa las
+   columnas que pide (.col-4, .col-6, .col-8; por omisión, las 12). */
+.reticula {
+  display: grid;
+  gap: var(--separacion-tarjetas);
+}
+
+@media (min-width: 64rem) {
+  .reticula {
+    grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
+  }
+
+  .reticula > * {
+    grid-column: span var(--columnas);
+  }
+
+  .reticula > .col-4 {
+    grid-column: span 4;
+  }
+
+  .reticula > .col-6 {
+    grid-column: span 6;
+  }
+
+  .reticula > .col-8 {
+    grid-column: span 8;
+  }
+
+  /* Listas de tarjetas: dos o tres columnas según el ancho (no en la práctica). */
+  .lista:not(:where(.practica, .semaforo, .practica-panel) .lista) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ancho-lista-min)), 1fr));
+    column-gap: var(--separacion-tarjetas);
+  }
+
+  .lista:not(:where(.practica, .semaforo, .practica-panel) .lista) > li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lista:not(:where(.practica, .semaforo, .practica-panel) .lista) > li > .tarjeta {
+    flex: 1;
+  }
+
+  /* Formularios: los campos cortos van de a dos; el texto largo, los grupos y el botón, a lo ancho. */
+  form.formulario {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--espacio-6);
+  }
+
+  form.formulario
+    > :is(
+      label:has(textarea),
+      fieldset,
+      .error,
+      .aviso,
+      p,
+      h2,
+      h3,
+      .fila,
+      details,
+      button,
+      .boton-enlace,
+      div
+    ) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Título de una columna de la retícula: sin el margen de sección de arriba. */
+.titulo-junto {
+  margin-top: 0;
+}
+
+/* El texto corrido no se estira a todo el ancho. */
+.legal-texto,
+.pagina-cabecera p {
+  max-width: var(--ancho-lectura);
 }
 
 .con-navegacion .contenedor {
-  padding-bottom: calc(var(--alto-toque-grande) + var(--espacio-12));
+  padding-bottom: calc(var(--alto-pestanas) + var(--espacio-12) + env(safe-area-inset-bottom));
 }
 
-/* Menú: en el móvil solo queda la barra inferior; la marca y la persona se ocultan. */
+/* Menú (ADR-006): lateral solo en PC; en el celular, barra inferior de pestañas (hasta 4 destinos
+   del rol y «Más»), de 56 px de alto y todas del mismo ancho. */
+.lateral,
 .lateral-cabecera,
 .lateral-persona {
   display: none;
 }
+
+.pestanas {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--capa-barra);
+  display: flex;
+  min-height: var(--alto-pestanas);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-lateral);
+  box-shadow: var(--sombra-2);
+}
+
+.pestanas > :is(a, .pestana-mas) {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-1);
+  min-height: var(--alto-pestanas);
+  padding: var(--espacio-1) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-lateral-suave);
+  font-size: var(--texto-secundario);
+  font-weight: var(--peso-normal);
+  line-height: var(--interlineado-titulo);
+  text-align: center;
+  text-decoration: none;
+  transition: transform var(--duracion-corta) var(--curva);
+}
+
+.pestanas > :is(a, .pestana-mas) > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pestanas > :is(a, .pestana-mas):active {
+  transform: scale(var(--escala-pulsado));
+}
+
+.pestanas > :is(a, .pestana-mas):focus-visible {
+  outline-color: var(--color-lateral-texto);
+  outline-offset: calc(-1 * var(--borde-foco));
+}
+
+.pestanas > :is(a, .pestana-mas)[aria-current="page"] {
+  color: var(--color-lateral-texto);
+}
+
+/* Pestaña activa: una raya dorada arriba. */
+.pestanas > :is(a, .pestana-mas)::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--espacio-3) auto;
+  height: var(--borde-fuerte);
+  border-radius: var(--radio-sm);
+  background: var(--color-dorado);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity var(--duracion-media) var(--curva),
+    transform var(--duracion-media) var(--curva);
+}
+
+.pestanas > :is(a, .pestana-mas)[aria-current="page"]::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.pestanas svg {
+  width: var(--tamano-icono-grande);
+  height: var(--tamano-icono-grande);
+}
+
+/* Panel «Más»: el resto de los destinos y el perfil. */
+.navegacion-mas {
+  display: grid;
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-4);
+}
+
+.navegacion-mas a {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: var(--alto-toque);
+  padding: 0 var(--espacio-3);
+  border-radius: var(--radio-md);
+  color: var(--color-texto);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+}
+
+.navegacion-mas a[aria-current="page"] {
+  background: var(--color-superficie-2);
+}
+
+.navegacion-mas svg {
+  width: var(--tamano-icono);
+  height: var(--tamano-icono);
+}
+
+/* Pantalla secundaria: «← Volver» y, en PC, las migas de pan. */
+.ruta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+  margin: calc(-1 * var(--espacio-2)) 0 var(--espacio-4);
+}
+
+.ruta .volver {
+  margin-inline-start: calc(-1 * var(--espacio-4));
+}
+
+.migas {
+  display: none;
+  font-size: var(--texto-secundario);
+}
+
+.migas ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-texto-suave);
+}
+
+.migas li + li::before {
+  content: "›" / "";
+  margin-inline: var(--espacio-2);
+}
+
+.migas [aria-current="page"] {
+  color: var(--color-texto);
+  font-weight: var(--peso-medio);
+}
+
+/* Botones de la barra que en el celular quedan solo con su ícono (el nombre sigue accesible). */
+@media (max-width: 47.99rem) {
+  .solo-icono-celular > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .solo-icono-celular {
+    min-width: var(--alto-boton);
+    padding-inline: var(--espacio-2);
+  }
+}
+
+@media (min-width: 64rem) {
+  .pestanas {
+    display: none;
+  }
+
+  .migas {
+    display: block;
+  }
+}
+/* Menú lateral (PC): reglas base que la media consulta de 64rem completa. */
 
 .navegacion {
   position: fixed;
@@ -182,7 +438,7 @@ svg {
   min-height: var(--alto-toque-grande);
   padding: var(--espacio-1) var(--espacio-2);
   color: var(--color-lateral-suave);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
   line-height: var(--interlineado-titulo);
   text-align: center;
   text-decoration: none;
@@ -327,7 +583,7 @@ svg {
     background: var(--color-lateral);
     color: var(--color-lateral-texto);
     box-shadow: var(--sombra-2);
-    font-size: var(--texto-sm);
+    font-size: var(--texto-secundario);
     font-weight: var(--peso-medio);
     white-space: nowrap;
     opacity: 0;
@@ -377,7 +633,7 @@ svg {
     min-height: var(--alto-toque);
     padding: var(--espacio-2) var(--espacio-3);
     border-radius: var(--radio-md);
-    font-size: var(--texto-md);
+    font-size: var(--texto-cuerpo);
   }
 
   .navegacion a[aria-current="page"] {
@@ -421,7 +677,7 @@ svg {
   background: var(--color-lateral-activo);
   color: var(--color-sobre-lateral-activo);
   font-weight: var(--peso-fuerte);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .lateral-datos,
@@ -436,7 +692,7 @@ svg {
 }
 
 .lateral-rol {
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
   color: var(--color-lateral-suave);
 }
 
@@ -451,17 +707,12 @@ svg {
 }
 
 .pagina-cabecera h1 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
 }
 
 .pagina-cabecera p {
   margin: var(--espacio-1) 0 0;
-}
-
-.entrada-pagina > .volver {
-  margin-bottom: var(--espacio-2);
 }
 
 /* Entrada: tarjeta de vidrio y, en el escritorio, el panel decorativo con el teclado. */
@@ -500,26 +751,25 @@ svg {
 
 .entrada-nombre {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo);
 }
 
 .entrada-lema {
   margin: 0;
   color: var(--color-texto-suave);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .entrada h1 {
   margin-bottom: var(--espacio-4);
-  font-size: var(--texto-lg);
+  font-size: var(--texto-titulo);
   text-align: center;
 }
 
 .entrada-ayuda {
   margin: var(--espacio-4) 0 0;
   text-align: center;
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .entrada-decorado {
@@ -556,9 +806,8 @@ svg {
   .entrada-decorado-frase {
     margin: 0;
     color: var(--color-portada-texto);
-    font-family: var(--fuente-titulo);
-    font-size: var(--texto-portada);
-    line-height: var(--interlineado-portada);
+    font-size: var(--texto-titulo-grande);
+    line-height: var(--interlineado-titulo);
   }
 }
 /* Tarjetas y listas. */
@@ -584,7 +833,7 @@ a.tarjeta:active {
 
 .tarjeta-titulo {
   display: block;
-  font-size: var(--texto-md);
+  font-size: var(--texto-subtitulo);
   font-weight: var(--peso-medio);
 }
 
@@ -646,12 +895,12 @@ a.tarjeta:active {
 
 .suave {
   color: var(--color-texto-suave);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
 }
 
 .metadato {
   color: var(--color-texto-suave);
-  font-size: var(--texto-xs);
+  font-size: var(--texto-secundario);
 }
 
 .tarjeta .tarjeta {
@@ -676,7 +925,7 @@ a.tarjeta:active {
   }
 
   .barra-acciones button {
-    min-width: var(--alto-toque);
+    min-width: var(--alto-boton);
     padding: var(--espacio-2);
   }
 }
@@ -706,7 +955,7 @@ a.tarjeta:active {
   border-radius: var(--radio-completo);
   background: var(--color-superficie-2);
   color: var(--color-texto);
-  font-size: var(--texto-sm);
+  font-size: var(--texto-secundario);
   font-weight: var(--peso-medio);
 }
 
@@ -811,7 +1060,7 @@ input,
 select,
 textarea {
   width: 100%;
-  font-size: var(--texto-md);
+  font-size: var(--texto-campo);
   font-weight: var(--peso-normal);
 }
 
@@ -870,21 +1119,23 @@ label.fila > input[type="checkbox"] {
   flex: none;
 }
 
-/* Botones: primario por omisión, secundario y de peligro. */
+/* Botones (ADR-006): principal por omisión, secundario, de texto y de peligro. Se ven de 44 px en
+   el celular y de 40 px en PC; el área táctil llega a 48 px con un recuadro invisible. */
 button,
 .boton-enlace {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--espacio-2);
-  min-height: var(--alto-toque);
+  min-height: var(--alto-boton);
   padding: var(--espacio-2) var(--espacio-4);
-  border: var(--borde) solid var(--color-boton);
+  border: var(--borde) solid var(--color-borde-boton);
   border-radius: var(--radio-md);
   background: var(--color-boton);
   color: var(--color-sobre-boton);
-  font-size: var(--texto-md);
+  font-size: var(--texto-boton);
   font-weight: var(--peso-medio);
+  line-height: var(--interlineado-titulo);
   text-decoration: none;
   cursor: pointer;
   transition: transform var(--duracion-corta) var(--curva);
@@ -906,6 +1157,33 @@ button.secundario,
   background: var(--color-superficie);
   border-color: var(--color-borde-control);
   color: var(--color-enlace);
+}
+
+button.texto,
+.boton-enlace.texto {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-enlace);
+}
+
+button:not([aria-busy="true"])::before,
+.boton-enlace::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--alto-boton) - var(--alto-toque)) / 2);
+}
+
+/* Ancho completo solo en los formularios del celular; en PC, el botón mide lo que su texto. */
+form > :is(button, .boton-enlace) {
+  justify-self: stretch;
+}
+
+@media (min-width: 48rem) {
+  form > :is(button, .boton-enlace),
+  form .boton-grande {
+    justify-self: start;
+    width: auto;
+  }
 }
 
 button.peligro {
@@ -967,7 +1245,10 @@ details > summary::-webkit-details-marker {
 }
 
 /* Tablas. */
+/* Con su propio contexto de posición: los botones de las filas (posicionados, con área táctil
+   invisible) quedan dentro del desplazamiento y no ensanchan la página en el celular. */
 .tabla-contenedor {
+  position: relative;
   overflow-x: auto;
   margin-bottom: var(--espacio-3);
 }
@@ -988,6 +1269,96 @@ details > summary::-webkit-details-marker {
 .tabla th {
   font-weight: var(--peso-medio);
   background: var(--color-superficie-2);
+}
+
+/* Panel lateral (ADR-006): en PC, a la derecha y a toda la altura; en el celular, ventana. */
+.dialogo.panel-lateral {
+  width: min(100% - var(--espacio-4), var(--ancho-panel));
+  max-height: calc(100dvh - var(--espacio-8));
+  overflow-y: auto;
+}
+
+.panel-lateral-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.panel-lateral-cabecera h2 {
+  margin: 0;
+}
+
+.panel-lateral form {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+@media (min-width: 48rem) {
+  .dialogo.panel-lateral {
+    inset: 0 0 0 auto;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: var(--radio-lg) 0 0 var(--radio-lg);
+  }
+}
+
+/* Botón con solo su ícono (el nombre va en aria-label). */
+.solo-icono {
+  min-width: var(--alto-boton);
+  padding-inline: var(--espacio-2);
+}
+
+/* Barra de herramientas de una tabla: búsqueda y filtros; las acciones van a la derecha. */
+.barra-herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.barra-herramientas > label {
+  flex: 1 1 14rem;
+  max-width: var(--ancho-busqueda);
+}
+
+/* Pestañas de una página (Planes · Convenios · Solicitudes). */
+.pestanas-pagina {
+  display: flex;
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-6);
+  overflow-x: auto;
+  border-bottom: var(--borde) solid var(--color-borde);
+}
+
+.pestanas-pagina a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alto-toque);
+  padding: 0 var(--espacio-4);
+  border-bottom: var(--borde-fuerte) solid transparent;
+  color: var(--color-texto-suave);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pestanas-pagina a[aria-current="page"] {
+  border-bottom-color: var(--color-acento);
+  color: var(--color-texto);
+}
+
+/* Celda de acciones de una tabla: a la derecha, sin partir los botones. */
+.tabla .acciones {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla th[scope="row"] {
+  background: transparent;
 }
 
 /* Diálogo y avisos flotantes. */
@@ -1259,7 +1630,7 @@ details > summary::-webkit-details-marker {
 }
 
 .meta-dia-cifra {
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo-grande);
   font-weight: var(--peso-fuerte);
   line-height: var(--interlineado-titulo);
 }
@@ -1533,7 +1904,7 @@ details > summary::-webkit-details-marker {
   border-radius: var(--radio-completo);
   background: var(--color-velo-video);
   color: var(--color-texto-sobre-video);
-  font-size: var(--texto-2xl);
+  font-size: var(--texto-conteo);
   font-weight: var(--peso-fuerte);
   line-height: 1;
 }
@@ -1563,7 +1934,7 @@ details > summary::-webkit-details-marker {
 }
 
 .cuenta-atras {
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo-grande);
   font-weight: var(--peso-fuerte);
   text-align: center;
 }
@@ -1783,9 +2154,8 @@ form + .lista {
 }
 
 .resultados > h2 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-fuerte);
 }
 
 .resultados > section:not(:first-child) {
@@ -1819,10 +2189,9 @@ form + .lista {
 
 .portada-titulo {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
-  line-height: var(--interlineado-portada);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
+  line-height: var(--interlineado-titulo);
 }
 
 .portada-raya {
@@ -1837,7 +2206,7 @@ form + .lista {
 .portada-frase {
   max-width: var(--ancho-formulario);
   color: var(--color-portada-suave);
-  font-size: var(--texto-lg);
+  font-size: var(--texto-subtitulo);
 }
 
 .portada-accion {
@@ -1885,7 +2254,7 @@ form + .lista {
   }
 
   .portada-titulo {
-    font-size: var(--texto-portada);
+    font-size: var(--texto-titulo-grande);
   }
 
   .portada-teclado {
@@ -1932,6 +2301,24 @@ form + .lista {
   margin-bottom: var(--separacion-secciones);
 }
 
+/* Cuatro indicadores: dos por fila en el celular, cuatro en PC. */
+.resumen-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 64rem) {
+  .resumen-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Accesos rápidos del tablero. */
+.accesos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
 .tarjeta-resumen {
   display: grid;
   align-content: start;
@@ -1962,7 +2349,7 @@ form + .lista {
 }
 
 .tarjeta-resumen-valor {
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo);
   font-weight: var(--peso-fuerte);
   line-height: var(--interlineado-titulo);
 }
@@ -1983,9 +2370,8 @@ form + .lista {
 
 .seccion-cabecera h2 {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-fuerte);
 }
 
 /* Calificación por variable del último intento. */
@@ -2061,10 +2447,18 @@ form + .lista {
 }
 
 /* Página pública. */
-.pasos,
-.planes {
+.pasos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--ancho-tarjeta-min), 1fr));
+  gap: var(--separacion-tarjetas);
+  padding: 0;
+  list-style: none;
+}
+
+/* Planes (ADR-006): tarjetas de unos 320 px; tres por fila en PC, apiladas en el celular. */
+.planes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ancho-plan)), 1fr));
   gap: var(--separacion-tarjetas);
   padding: 0;
   list-style: none;
@@ -2089,8 +2483,7 @@ form + .lista {
   top: var(--relleno-tarjeta);
   right: var(--relleno-tarjeta);
   color: var(--color-texto-suave);
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
+  font-size: var(--texto-titulo);
 }
 
 .privacidad {
@@ -2106,9 +2499,8 @@ form + .lista {
 }
 
 .plan :is(h2, h3) {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-fuerte);
 }
 
 /* Columna flexible: el botón de cada plan queda abajo, a la misma altura en las tres. */
@@ -2142,7 +2534,7 @@ form + .lista {
 }
 
 .plan-incluye {
-  flex: 1;
+  flex: none;
   display: grid;
   align-content: start;
   gap: var(--espacio-2);
@@ -2169,9 +2561,8 @@ form + .lista {
 }
 
 .dialogo.dialogo-planes > h2 {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
   margin-bottom: var(--espacio-4);
 }
 
@@ -2184,7 +2575,7 @@ form + .lista {
 
 .plan-precio {
   margin: 0;
-  font-size: var(--texto-2xl);
+  font-size: var(--texto-titulo-grande);
   font-weight: var(--peso-fuerte);
 }
 
@@ -2199,9 +2590,8 @@ form + .lista {
 
 .cierre h2 {
   margin: 0;
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-2xl);
-  font-weight: var(--peso-normal);
+  font-size: var(--texto-titulo-grande);
+  font-weight: var(--peso-fuerte);
 }
 
 .cierre-acciones {
@@ -2236,8 +2626,7 @@ form + .lista {
 }
 
 .muestra-titulo {
-  font-family: var(--fuente-titulo);
-  font-size: var(--texto-xl);
+  font-size: var(--texto-titulo);
 }
 
 /* ---- Movimiento v2: solo transform y opacity (DS-07), 150–250 ms ---- */
@@ -2248,6 +2637,11 @@ button,
 .navegacion a {
   position: relative;
   isolation: isolate;
+}
+
+button,
+.boton-enlace {
+  z-index: var(--capa-control);
 }
 
 button::after,
@@ -2262,6 +2656,50 @@ button::after,
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--duracion-corta) var(--curva);
+}
+
+/* Saludo del inicio (ADR-006): una línea compacta; la ilustración pequeña, solo en PC. */
+.saludo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-4);
+  margin-bottom: var(--espacio-6);
+}
+
+.saludo h1 {
+  font-size: var(--texto-saludo);
+  font-weight: var(--peso-fuerte);
+}
+
+.saludo-texto {
+  flex: 1 1 14rem;
+}
+
+.saludo-frase {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-size: var(--texto-secundario);
+}
+
+.saludo-ilustracion {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .saludo-ilustracion {
+    display: inline-grid;
+    place-items: center;
+    width: var(--tamano-insignia);
+    height: var(--tamano-insignia);
+    border-radius: var(--radio-md);
+    background: var(--color-superficie-2);
+  }
+
+  .saludo-ilustracion svg {
+    width: var(--tamano-icono-grande);
+    height: var(--tamano-icono-grande);
+  }
 }
 
 /* Tarjetas: se elevan un poco; la sombra mayor aparece por opacidad. */
@@ -2565,6 +3003,96 @@ a.tarjeta::after,
   background: var(--calor-4);
 }
 
+/* Cuadrícula de datos (ADR-006): celdas de al menos 36 px (con área táctil de 48) con el valor
+   escrito; el tono acompaña al texto, nunca lo reemplaza. */
+.tabla.cuadricula td.celda {
+  padding: 0;
+  min-width: var(--ancho-celda);
+}
+
+.celda-boton {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--espacio-1);
+  width: 100%;
+  min-height: var(--alto-toque);
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-texto);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-normal);
+  line-height: var(--interlineado-titulo);
+  text-align: left;
+}
+
+.celda-valor {
+  font-weight: var(--peso-fuerte);
+}
+
+.celda-apoyo {
+  font-size: var(--texto-secundario);
+}
+
+.celda.nivel-logrado {
+  background: var(--color-correcto-fondo);
+}
+
+.celda.nivel-logrado .celda-apoyo {
+  color: var(--color-correcto);
+}
+
+.celda.nivel-en-desarrollo {
+  background: var(--color-tiempo-fondo);
+}
+
+.celda.nivel-en-desarrollo .celda-apoyo {
+  color: var(--color-tiempo);
+}
+
+.celda.nivel-por-mejorar {
+  background: var(--color-nota-fondo);
+}
+
+.celda.nivel-por-mejorar .celda-apoyo {
+  color: var(--color-nota);
+}
+
+/* Detalle flotante (tooltip) y detalle fijo con el enlace: fuera del desplazamiento de la tabla. */
+.celda-detalle {
+  position: fixed;
+  z-index: var(--capa-aviso);
+  width: max-content;
+  max-width: min(100vw - var(--espacio-4), var(--ancho-detalle));
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio-sm);
+  background: var(--color-lateral);
+  color: var(--color-lateral-texto);
+  box-shadow: var(--sombra-2);
+  font-size: var(--texto-secundario);
+  line-height: var(--interlineado);
+  pointer-events: none;
+}
+
+.celda-detalle[hidden] {
+  display: none;
+}
+
+.celda-fija {
+  pointer-events: auto;
+}
+
+.celda-fija p {
+  margin: 0 0 var(--espacio-2);
+}
+
+.celda-fija a {
+  color: var(--color-lateral-texto);
+  font-weight: var(--peso-medio);
+}
+
 /* El texto suave no llega a AA sobre los tonos intensos: en las celdas va con el color normal. */
 :is(.calor-1, .calor-2, .calor-3, .calor-4) .suave {
   color: var(--color-texto);
@@ -2595,8 +3123,11 @@ a.tarjeta::after,
   list-style: none;
 }
 
+/* Una sola columna que no crece con su contenido: una tabla ancha se desplaza dentro de su
+   contenedor y no ensancha la página en el celular. */
 .pila-secciones {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--separacion-secciones);
 }
 
@@ -2613,6 +3144,34 @@ a.tarjeta::after,
 .plan-acciones {
   display: grid;
   gap: var(--espacio-2);
+  margin-top: auto;
+}
+
+.plan-mas {
+  margin-bottom: var(--espacio-4);
+}
+
+.plan-acciones :is(button, .boton-enlace) {
+  white-space: nowrap;
+}
+
+/* Botones secundarios de los planes: borde azul, que se distingue de la tarjeta de vidrio. */
+.plan-acciones .boton-enlace.secundario {
+  border-color: var(--color-enlace);
+  color: var(--color-enlace);
+}
+
+/* Letras e íconos del mismo azul que el borde, con trazo pleno. */
+.plan-acciones .boton-enlace.secundario svg {
+  color: var(--color-enlace);
+  stroke: currentColor;
+  opacity: 1;
+}
+
+.plan-periodo {
+  color: var(--color-texto-suave);
+  font-size: var(--texto-cuerpo);
+  font-weight: var(--peso-medio);
 }
 
 fieldset.opciones {
@@ -2648,9 +3207,43 @@ label.fila > input[type="radio"] {
   text-align: center;
 }
 
+/* Pago con QR (ADR-006): en el celular, el QR arriba y a un 75 % del ancho; en PC, dos columnas
+   (resumen y pasos a la izquierda, el QR grande a la derecha). */
+.pago-columnas {
+  display: grid;
+  gap: var(--separacion-tarjetas);
+}
+
+.pago-columnas .pago-qr {
+  order: -1;
+}
+
+.pago-columnas > .tarjeta {
+  margin-bottom: 0;
+}
+
+.pago-pasos {
+  display: grid;
+  gap: var(--espacio-2);
+  padding-left: var(--espacio-6);
+}
+
+@media (min-width: 64rem) {
+  .pago-columnas {
+    /* 7 y 5 columnas de la retícula: el resumen a la izquierda y el QR a la derecha. */
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+  }
+
+  .pago-columnas .pago-qr {
+    order: 0;
+  }
+}
+
 .qr-pago {
-  width: var(--tamano-qr);
-  height: var(--tamano-qr);
+  width: min(var(--ancho-qr-celular), var(--tamano-qr));
+  height: auto;
+  aspect-ratio: 1;
   border-radius: var(--radio-md);
   background: var(--color-tecla-blanca);
 }
@@ -2683,7 +3276,7 @@ label.fila > input[type="radio"] {
 }
 
 .legal-texto h2 {
-  font-size: var(--texto-lg);
+  font-size: var(--texto-titulo);
 }
 
 @media (max-width: 30rem) {
@@ -2697,7 +3290,7 @@ label.fila > input[type="radio"] {
   }
 
   .barra-acciones .boton-enlace {
-    min-width: var(--alto-toque);
+    min-width: var(--alto-boton);
     padding: var(--espacio-2);
   }
 }

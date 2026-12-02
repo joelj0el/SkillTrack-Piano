@@ -1,12 +1,12 @@
 import { LONGITUD_MINIMA_CLAVE, Plan, UsuarioActual, type TipoCuenta } from "@skilltrack/contracts";
-import { ArrowLeft, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { ErrorApi, pedir } from "../api.ts";
 import { Cargado, useCarga } from "../componentes.tsx";
 import { useSesion } from "../sesion.tsx";
-import { Boton, EnlaceBoton, PaginaCabecera } from "../ui/base.tsx";
+import { Boton, PaginaCabecera } from "../ui/base.tsx";
 import { precioTexto } from "./planes.tsx";
 
 /**
@@ -75,9 +75,6 @@ export function PaginaRegistro() {
 
   return (
     <section className="pagina-planes">
-      <EnlaceBoton to="/" variante="secundario" icono={ArrowLeft} className="volver">
-        Volver al inicio
-      </EnlaceBoton>
       <PaginaCabecera
         titulo="Crear tu cuenta"
         detalle="Para docentes independientes e instituciones. Los estudiantes no se registran aquí: los crea su docente o su institución."

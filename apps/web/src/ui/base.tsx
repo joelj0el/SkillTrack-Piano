@@ -1,4 +1,4 @@
-import { Check, type LucideIcon } from "lucide-react";
+import { Check, X, type LucideIcon } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -18,7 +18,8 @@ import {
   IlustracionVacio,
 } from "./ilustraciones.tsx";
 
-type Variante = "primario" | "secundario" | "peligro";
+/** Principal (relleno), secundario (con borde), de texto (sin borde ni fondo) y de peligro. */
+type Variante = "primario" | "secundario" | "texto" | "peligro";
 
 const claseDe = (variante: Variante, extra?: string) =>
   [variante === "primario" ? "" : variante, extra].filter(Boolean).join(" ") || undefined;
@@ -217,6 +218,55 @@ export function Dialogo({
       <div className="dialogo-acciones">{acciones}</div>
     </dialog>
   );
+}
+
+/**
+ * Panel lateral (diseño v3, ADR-006): formularios de alta y edición sin mandarlos al fondo de la
+ * página. En PC se abre a la derecha, a toda la altura; en el celular, como una ventana.
+ */
+export function PanelLateral({
+  abierto,
+  titulo,
+  alCerrar,
+  children,
+}: {
+  abierto: boolean;
+  titulo: string;
+  alCerrar: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialogo = ref.current;
+    if (abierto && !dialogo?.open) dialogo?.showModal();
+    if (!abierto && dialogo?.open) dialogo.close();
+  }, [abierto]);
+  return (
+    <dialog
+      ref={ref}
+      className="dialogo panel-lateral"
+      aria-label={titulo}
+      onClose={alCerrar}
+      onKeyDown={(e) => mantenerFoco(e, ref.current)}
+    >
+      <div className="panel-lateral-cabecera">
+        <h2>{titulo}</h2>
+        <Boton
+          variante="texto"
+          icono={X}
+          className="solo-icono"
+          aria-label="Cerrar"
+          onClick={alCerrar}
+        />
+      </div>
+      {abierto && children}
+    </dialog>
+  );
+}
+
+/** Barra sobre una tabla: búsqueda y filtros a la izquierda, acciones a la derecha. */
+export function BarraHerramientas({ children }: { children: ReactNode }) {
+  return <div className="barra-herramientas">{children}</div>;
 }
 
 const DURACION_AVISO_MS = 3500;
