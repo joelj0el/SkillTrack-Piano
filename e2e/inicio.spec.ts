@@ -70,3 +70,50 @@ test("PU-inicio-04: el superadministrador llega a su tablero con cuatro indicado
   await page.goto("/admin");
   await sinErroresGraves(page);
 });
+
+test("PU-inicio-05: la gestión del superadministrador va en pestañas, con tablas a lo ancho y altas en un panel lateral", async ({
+  page,
+}) => {
+  await entrarComo(page, "superadmin.demo");
+  for (const [ruta, titulo, tabla] of [
+    ["/admin/planes", "Planes", "Planes"],
+    ["/admin/convenios", "Convenios", "Suscripciones"],
+    ["/admin/solicitudes", "Solicitudes", "Solicitudes"],
+  ] as const) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(ruta);
+    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
+    const pestanas = page.getByRole("navigation", { name: "Secciones de gestión" });
+    await expect(pestanas.getByRole("link", { name: titulo })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    const caja = (await page.getByRole("table", { name: tabla }).boundingBox())!;
+    expect(caja.width).toBeGreaterThan(900);
+    await sinErroresGraves(page);
+  }
+  // «Nuevo convenio» arriba a la derecha abre un panel lateral pegado al borde derecho.
+  await page.goto("/admin/convenios");
+  await page.getByRole("button", { name: "Nuevo convenio" }).click();
+  const panel = page.getByRole("dialog", { name: "Nuevo convenio con código" });
+  await expect(panel.getByRole("form", { name: "Nuevo convenio con código" })).toBeVisible();
+  const lado = (await panel.boundingBox())!;
+  expect(Math.round(lado.x + lado.width)).toBe(1440);
+  await panel.getByRole("button", { name: "Cerrar" }).click();
+  await expect(panel).toBeHidden();
+  // El acceso rápido del inicio abre el panel de alta directamente.
+  await page.goto("/admin/planes?nuevo=plan");
+  await expect(page.getByRole("dialog", { name: "Nuevo plan" })).toBeVisible();
+});
+
+test("PU-inicio-06: en el celular ninguna pantalla de gestión se ensancha por sus tablas", async ({
+  page,
+}) => {
+  await entrarComo(page, "superadmin.demo");
+  for (const ruta of ["/admin", "/admin/planes", "/admin/convenios", "/admin/solicitudes"]) {
+    await page.goto(ruta);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(ancho, ruta).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+});

@@ -1240,7 +1240,10 @@ details > summary::-webkit-details-marker {
 }
 
 /* Tablas. */
+/* Con su propio contexto de posición: los botones de las filas (posicionados, con área táctil
+   invisible) quedan dentro del desplazamiento y no ensanchan la página en el celular. */
 .tabla-contenedor {
+  position: relative;
   overflow-x: auto;
   margin-bottom: var(--espacio-3);
 }
@@ -1261,6 +1264,96 @@ details > summary::-webkit-details-marker {
 .tabla th {
   font-weight: var(--peso-medio);
   background: var(--color-superficie-2);
+}
+
+/* Panel lateral (ADR-006): en PC, a la derecha y a toda la altura; en el celular, ventana. */
+.dialogo.panel-lateral {
+  width: min(100% - var(--espacio-4), var(--ancho-panel));
+  max-height: calc(100dvh - var(--espacio-8));
+  overflow-y: auto;
+}
+
+.panel-lateral-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.panel-lateral-cabecera h2 {
+  margin: 0;
+}
+
+.panel-lateral form {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+@media (min-width: 48rem) {
+  .dialogo.panel-lateral {
+    inset: 0 0 0 auto;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: var(--radio-lg) 0 0 var(--radio-lg);
+  }
+}
+
+/* Botón con solo su ícono (el nombre va en aria-label). */
+.solo-icono {
+  min-width: var(--alto-boton);
+  padding-inline: var(--espacio-2);
+}
+
+/* Barra de herramientas de una tabla: búsqueda y filtros; las acciones van a la derecha. */
+.barra-herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+}
+
+.barra-herramientas > label {
+  flex: 1 1 14rem;
+  max-width: var(--ancho-busqueda);
+}
+
+/* Pestañas de una página (Planes · Convenios · Solicitudes). */
+.pestanas-pagina {
+  display: flex;
+  gap: var(--espacio-1);
+  margin-bottom: var(--espacio-6);
+  overflow-x: auto;
+  border-bottom: var(--borde) solid var(--color-borde);
+}
+
+.pestanas-pagina a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alto-toque);
+  padding: 0 var(--espacio-4);
+  border-bottom: var(--borde-fuerte) solid transparent;
+  color: var(--color-texto-suave);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pestanas-pagina a[aria-current="page"] {
+  border-bottom-color: var(--color-acento);
+  color: var(--color-texto);
+}
+
+/* Celda de acciones de una tabla: a la derecha, sin partir los botones. */
+.tabla .acciones {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla th[scope="row"] {
+  background: transparent;
 }
 
 /* Diálogo y avisos flotantes. */
@@ -2935,8 +3028,11 @@ a.tarjeta::after,
   list-style: none;
 }
 
+/* Una sola columna que no crece con su contenido: una tabla ancha se desplaza dentro de su
+   contenedor y no ensancha la página en el celular. */
 .pila-secciones {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--separacion-secciones);
 }
 

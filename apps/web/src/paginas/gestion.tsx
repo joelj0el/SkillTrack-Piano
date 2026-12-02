@@ -22,17 +22,28 @@ import {
   CircleCheck,
   TicketPercent,
   CircleOff,
+  Pencil,
   Plus,
   QrCode,
   Save,
   Sparkles,
 } from "lucide-react";
 import { useCallback, useState } from "react";
+import { NavLink, useSearchParams } from "react-router";
 import { z } from "zod";
 import { ErrorApi, pedir } from "../api.ts";
 import { Cargado, fechaLegible, useCarga } from "../componentes.tsx";
 import { useSesion } from "../sesion.tsx";
-import { Boton, Chip, EnlaceBoton, EstadoVista, PaginaCabecera, useAviso } from "../ui/base.tsx";
+import {
+  BarraHerramientas,
+  Boton,
+  Chip,
+  EnlaceBoton,
+  EstadoVista,
+  PaginaCabecera,
+  PanelLateral,
+  useAviso,
+} from "../ui/base.tsx";
 import { SeccionCabecera, TarjetaResumen } from "../ui/portada.tsx";
 import { PagoConQr } from "./pago.tsx";
 import { limiteTexto, precioTexto } from "./planes.tsx";
@@ -242,7 +253,225 @@ function CamposPlan({ plan }: { plan?: Plan }) {
   );
 }
 
+/** Pestañas de la gestión del superadministrador (diseño v3): Planes · Convenios · Solicitudes. */
+function PestanasGestion() {
+  return (
+    <nav className="pestanas-pagina" aria-label="Secciones de gestión">
+      <NavLink to="/admin/planes">Planes</NavLink>
+      <NavLink to="/admin/convenios">Convenios</NavLink>
+      <NavLink to="/admin/solicitudes">Solicitudes</NavLink>
+    </nav>
+  );
+}
+
+/** Texto en minúsculas y sin tildes, para buscar sin importar cómo se escribió. */
+const normalizar = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+const coincide = (busqueda: string, ...campos: (string | null | undefined)[]) =>
+  normalizar(campos.filter(Boolean).join(" ")).includes(normalizar(busqueda.trim()));
+
+/** Panel abierto: ninguno, uno de alta o la edición de un registro. */
+type Abierto<T extends string> = T | null;
+
+/** Lee `?nuevo=…` (los accesos rápidos del inicio abren el panel de alta). */
+function usePanelInicial<T extends string>(
+  validos: readonly T[],
+): [Abierto<T>, (p: Abierto<T>) => void] {
+  const [parametros, setParametros] = useSearchParams();
+  const pedido = parametros.get("nuevo") as T | null;
+  const [abierto, setAbierto] = useState<Abierto<T>>(
+    pedido && validos.includes(pedido) ? pedido : null,
+  );
+  const cambiar = (p: Abierto<T>) => {
+    setAbierto(p);
+    if (p === null && parametros.has("nuevo")) setParametros({}, { replace: true });
+  };
+  return [abierto, cambiar];
+}
+
+/** Errores y avisos de las operaciones de gestión; cierra el panel si todo salió bien. */
+function useOperacion(recargar: () => Promise<void>) {
+  const [error, setError] = useState<string | null>(null);
+  const avisar = useAviso();
+  async function enviar(accion: () => Promise<unknown>, aviso: string, alTerminar?: () => void) {
+    try {
+      await accion();
+      setError(null);
+      avisar(aviso);
+      alTerminar?.();
+      await recargar();
+    } catch (e) {
+      setError(mensajeDe(e));
+    }
+  }
+  const mensaje = error && (
+    <p className="error" role="alert">
+      {error}
+    </p>
+  );
+  return { enviar, mensaje, setError };
+}
+
 export function GestionPlanes() {
+  const { carga, recargar } = useCarga(() => pedir("GET", "/admin/planes", z.array(Plan)), []);
+  const { enviar, mensaje } = useOperacion(recargar);
+  const [panel, setPanel] = usePanelInicial(["plan"] as const);
+  const [editando, setEditando] = useState<Plan | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [estado, setEstado] = useState<"todos" | "activos" | "inactivos">("todos");
+
+  return (
+    <section className="pila-secciones">
+      <PestanasGestion />
+      <PaginaCabecera
+        titulo="Planes"
+        detalle="Los planes activos se muestran en la página de inicio. Un precio o un límite vacío aparece como «—»."
+        accion={
+          <Boton icono={Plus} onClick={() => setPanel("plan")}>
+            Nuevo plan
+          </Boton>
+        }
+      />
+      {mensaje}
+      <Cargado carga={carga}>
+        {(planes) => {
+          const visibles = planes.filter(
+            (p) =>
+              coincide(busqueda, p.nombre, p.descripcion) &&
+              (estado === "todos" || p.activo === (estado === "activos")),
+          );
+          return (
+            <>
+              <BarraHerramientas>
+                <label>
+                  Buscar plan
+                  <input
+                    type="search"
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Estado
+                  <select
+                    value={estado}
+                    onChange={(e) => setEstado(e.target.value as typeof estado)}
+                  >
+                    <option value="todos">Todos</option>
+                    <option value="activos">Activos</option>
+                    <option value="inactivos">Inactivos</option>
+                  </select>
+                </label>
+              </BarraHerramientas>
+              <div className="tabla-contenedor" tabIndex={0} role="region" aria-label="Planes">
+                <table className="tabla" aria-label="Planes">
+                  <thead>
+                    <tr>
+                      <th>Plan</th>
+                      <th>Precio</th>
+                      <th>Docentes</th>
+                      <th>Estudiantes</th>
+                      <th>Estado</th>
+                      <th>
+                        <span className="visualmente-oculto">Acciones</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibles.map((p) => (
+                      <tr key={p.id} data-plan={p.nombre}>
+                        <th scope="row">
+                          <span className="tarjeta-titulo">{p.nombre}</span>
+                          <span className="suave">{p.descripcion}</span>
+                        </th>
+                        <td>{precioTexto(p)}</td>
+                        <td>{limiteTexto(p.limite_docentes)}</td>
+                        <td>{limiteTexto(p.limite_estudiantes)}</td>
+                        <td>
+                          <Chip
+                            tono={p.activo ? "correcto" : "no-evaluable"}
+                            icono={p.activo ? CircleCheck : CircleOff}
+                          >
+                            {p.activo ? "Activo" : "Inactivo"}
+                          </Chip>{" "}
+                          {p.destacado && <Chip icono={Sparkles}>Recomendado</Chip>}
+                        </td>
+                        <td className="acciones">
+                          <Boton
+                            variante="secundario"
+                            icono={Pencil}
+                            aria-label={`Editar ${p.nombre}`}
+                            onClick={() => setEditando(p)}
+                          >
+                            Editar
+                          </Boton>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {visibles.length === 0 && (
+                <p className="suave">Ningún plan coincide con la búsqueda.</p>
+              )}
+            </>
+          );
+        }}
+      </Cargado>
+
+      <PanelLateral abierto={panel === "plan"} titulo="Nuevo plan" alCerrar={() => setPanel(null)}>
+        <form
+          aria-label="Nuevo plan"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const d = new FormData(e.currentTarget);
+            void enviar(
+              () => pedir("POST", "/admin/planes", Plan, datosPlan(d)),
+              "Plan creado",
+              () => setPanel(null),
+            );
+          }}
+        >
+          <CamposPlan />
+          <Boton type="submit" icono={Plus}>
+            Crear plan
+          </Boton>
+        </form>
+      </PanelLateral>
+
+      <PanelLateral
+        abierto={editando !== null}
+        titulo={editando ? `Editar ${editando.nombre}` : "Editar plan"}
+        alCerrar={() => setEditando(null)}
+      >
+        {editando && (
+          <form
+            aria-label={`Editar ${editando.nombre}`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const d = new FormData(e.currentTarget);
+              void enviar(
+                () => pedir("PATCH", `/admin/planes/${editando.id}`, Plan, datosPlan(d)),
+                "Plan guardado",
+                () => setEditando(null),
+              );
+            }}
+          >
+            <CamposPlan plan={editando} />
+            <Boton type="submit" icono={Save}>
+              Guardar
+            </Boton>
+          </form>
+        )}
+      </PanelLateral>
+    </section>
+  );
+}
+
+export function GestionConvenios() {
   const { carga, recargar } = useCarga(
     () =>
       Promise.all([
@@ -253,33 +482,33 @@ export function GestionPlanes() {
       ]),
     [],
   );
-  const [error, setError] = useState<string | null>(null);
+  const { enviar, mensaje, setError } = useOperacion(recargar);
+  const [panel, setPanel] = usePanelInicial(["convenio", "suscripcion", "institucion"] as const);
   const [clave, setClave] = useState<InstitucionCreada | null>(null);
-  const avisar = useAviso();
-
-  async function enviar(accion: () => Promise<unknown>, aviso: string, f?: HTMLFormElement) {
-    try {
-      await accion();
-      setError(null);
-      avisar(aviso);
-      f?.reset();
-      await recargar();
-    } catch (e) {
-      setError(mensajeDe(e));
-    }
-  }
+  const [busqueda, setBusqueda] = useState("");
+  const [estado, setEstado] = useState<Suscripcion["estado"] | "todos">("todos");
 
   return (
     <section className="pila-secciones">
+      <PestanasGestion />
       <PaginaCabecera
-        titulo="Planes y convenios"
-        detalle="Los planes activos se muestran en la página de inicio. Un precio o un límite vacío aparece como «—»."
+        titulo="Convenios"
+        detalle="Suscripciones de cada institución, convenios especiales y códigos de convenio."
+        accion={
+          <div className="accesos">
+            <Boton icono={TicketPercent} onClick={() => setPanel("convenio")}>
+              Nuevo convenio
+            </Boton>
+            <Boton variante="secundario" icono={Plus} onClick={() => setPanel("suscripcion")}>
+              Nueva suscripción
+            </Boton>
+            <Boton variante="secundario" icono={Building2} onClick={() => setPanel("institucion")}>
+              Nueva institución
+            </Boton>
+          </div>
+        }
       />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {mensaje}
       {clave && (
         <div className="aviso" role="status" data-clave-temporal={clave.clave_temporal}>
           <p>
@@ -290,141 +519,239 @@ export function GestionPlanes() {
         </div>
       )}
       <Cargado carga={carga}>
-        {([planes, instituciones, suscripciones, convenios]) => (
-          <>
-            <section aria-labelledby="t-planes" className="pila-secciones">
-              <h2 id="t-planes">Planes</h2>
-              <ul className="lista" aria-label="Planes">
-                {planes.map((p) => (
-                  <li key={p.id} className="tarjeta" data-plan={p.nombre}>
-                    <span className="tarjeta-titulo">{p.nombre}</span>
-                    <span className="suave">
-                      {precioTexto(p)} · Docentes: {limiteTexto(p.limite_docentes)} · Estudiantes:{" "}
-                      {limiteTexto(p.limite_estudiantes)}
-                    </span>
-                    <span>
-                      <Chip
-                        tono={p.activo ? "correcto" : "no-evaluable"}
-                        icono={p.activo ? CircleCheck : CircleOff}
-                      >
-                        {p.activo ? "Activo" : "Inactivo"}
-                      </Chip>{" "}
-                      {p.destacado && <Chip icono={Sparkles}>Recomendado</Chip>}
-                    </span>
-                    <details>
-                      <summary>Editar {p.nombre}</summary>
-                      <form
-                        aria-label={`Editar ${p.nombre}`}
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const d = new FormData(e.currentTarget);
-                          void enviar(
-                            () => pedir("PATCH", `/admin/planes/${p.id}`, Plan, datosPlan(d)),
-                            "Plan guardado",
-                          );
-                        }}
-                      >
-                        <CamposPlan plan={p} />
-                        <Boton type="submit" icono={Save}>
-                          Guardar
-                        </Boton>
-                      </form>
-                    </details>
-                  </li>
-                ))}
-              </ul>
-              <details className="tarjeta">
-                <summary>Nuevo plan</summary>
-                <form
-                  aria-label="Nuevo plan"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = e.currentTarget;
-                    void enviar(
-                      () => pedir("POST", "/admin/planes", Plan, datosPlan(new FormData(f))),
-                      "Plan creado",
-                      f,
-                    );
-                  }}
-                >
-                  <CamposPlan />
-                  <Boton type="submit" icono={Plus}>
-                    Crear plan
-                  </Boton>
-                </form>
-              </details>
-            </section>
+        {([planes, instituciones, suscripciones, convenios]) => {
+          const susVisibles = suscripciones.filter(
+            (s) =>
+              coincide(busqueda, s.institucion, s.plan, s.condiciones) &&
+              (estado === "todos" || s.estado === estado),
+          );
+          const conVisibles = convenios.filter((c) => coincide(busqueda, c.codigo, c.plan));
+          const instVisibles = instituciones.filter((i) => coincide(busqueda, i.nombre));
+          return (
+            <>
+              <BarraHerramientas>
+                <label>
+                  Buscar institución, plan o código
+                  <input
+                    type="search"
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Estado de la suscripción
+                  <select
+                    value={estado}
+                    onChange={(e) => setEstado(e.target.value as typeof estado)}
+                  >
+                    <option value="todos">Todos</option>
+                    {Object.entries(ESTADO_SUSCRIPCION).map(([v, n]) => (
+                      <option key={v} value={v}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </BarraHerramientas>
 
-            <section aria-labelledby="t-suscripciones" className="pila-secciones">
-              <h2 id="t-suscripciones">Suscripciones y convenios</h2>
-              {suscripciones.length === 0 ? (
-                <p className="suave">Ninguna institución tiene suscripción todavía.</p>
-              ) : (
+              <section aria-labelledby="t-suscripciones">
+                <h2 id="t-suscripciones">Suscripciones y convenios</h2>
+                {susVisibles.length === 0 ? (
+                  <p className="suave">Ninguna suscripción coincide.</p>
+                ) : (
+                  <div
+                    className="tabla-contenedor"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Suscripciones"
+                  >
+                    <table className="tabla" aria-label="Suscripciones">
+                      <thead>
+                        <tr>
+                          <th>Institución</th>
+                          <th>Plan</th>
+                          <th>Estado</th>
+                          <th>Vigencia</th>
+                          <th>Convenio</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {susVisibles.map((s) => (
+                          <tr key={s.id} data-suscripcion={s.id}>
+                            <th scope="row">{s.institucion}</th>
+                            <td>{s.plan}</td>
+                            <td>
+                              <select
+                                aria-label={`Estado de la suscripción de ${s.institucion}`}
+                                value={s.estado}
+                                onChange={(e) =>
+                                  void enviar(
+                                    () =>
+                                      pedir("PATCH", `/admin/suscripciones/${s.id}`, Suscripcion, {
+                                        estado: e.target.value,
+                                      }),
+                                    "Estado actualizado",
+                                  )
+                                }
+                              >
+                                {Object.entries(ESTADO_SUSCRIPCION).map(([v, n]) => (
+                                  <option key={v} value={v}>
+                                    {n}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td>
+                              {s.inicio ? fechaLegible(s.inicio) : "—"} –{" "}
+                              {s.fin ? fechaLegible(s.fin) : "—"}
+                            </td>
+                            <td>
+                              {s.convenio
+                                ? `Sí · ${s.condiciones ?? "sin condiciones escritas"} · Docentes: ${limiteTexto(s.limite_docentes)} · Estudiantes: ${limiteTexto(s.limite_estudiantes)}`
+                                : "No"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section aria-labelledby="t-convenios">
+                <h2 id="t-convenios">Convenios con código</h2>
+                <p className="suave">
+                  Un código válido en el registro asigna el plan y el precio del convenio; con
+                  precio 0, la cuenta queda activa sin pago.
+                </p>
+                {conVisibles.length === 0 ? (
+                  <p className="suave">Ningún código coincide.</p>
+                ) : (
+                  <div
+                    className="tabla-contenedor"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Convenios con código"
+                  >
+                    <table className="tabla" aria-label="Convenios con código">
+                      <thead>
+                        <tr>
+                          <th>Código</th>
+                          <th>Plan</th>
+                          <th>Precio</th>
+                          <th>Vence</th>
+                          <th>Usados</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {conVisibles.map((c) => (
+                          <tr key={c.id} data-convenio={c.codigo}>
+                            <th scope="row">{c.codigo}</th>
+                            <td>{c.plan}</td>
+                            <td>{montoTexto(c.precio_bs)}</td>
+                            <td>{fechaLegible(c.vence)}</td>
+                            <td data-usados="convenio">
+                              Usados: {c.usados} de {c.cupos}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section aria-labelledby="t-instituciones">
+                <h2 id="t-instituciones">Instituciones</h2>
                 <div
                   className="tabla-contenedor"
                   tabIndex={0}
                   role="region"
-                  aria-label="Suscripciones"
+                  aria-label="Instituciones"
                 >
-                  <table className="tabla" aria-label="Suscripciones">
+                  <table className="tabla" aria-label="Instituciones">
                     <thead>
                       <tr>
                         <th>Institución</th>
-                        <th>Plan</th>
-                        <th>Estado</th>
-                        <th>Vigencia</th>
-                        <th>Convenio</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {suscripciones.map((s) => (
-                        <tr key={s.id} data-suscripcion={s.id}>
-                          <th scope="row">{s.institucion}</th>
-                          <td>{s.plan}</td>
-                          <td>
-                            <select
-                              aria-label={`Estado de la suscripción de ${s.institucion}`}
-                              value={s.estado}
-                              onChange={(e) =>
-                                void enviar(
-                                  () =>
-                                    pedir("PATCH", `/admin/suscripciones/${s.id}`, Suscripcion, {
-                                      estado: e.target.value,
-                                    }),
-                                  "Estado actualizado",
-                                )
-                              }
-                            >
-                              {Object.entries(ESTADO_SUSCRIPCION).map(([v, n]) => (
-                                <option key={v} value={v}>
-                                  {n}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td>
-                            {s.inicio ? fechaLegible(s.inicio) : "—"} –{" "}
-                            {s.fin ? fechaLegible(s.fin) : "—"}
-                          </td>
-                          <td>
-                            {s.convenio
-                              ? `Sí · ${s.condiciones ?? "sin condiciones escritas"} · Docentes: ${limiteTexto(s.limite_docentes)} · Estudiantes: ${limiteTexto(s.limite_estudiantes)}`
-                              : "No"}
-                          </td>
+                      {instVisibles.map((i) => (
+                        <tr key={i.id}>
+                          <th scope="row">{i.nombre}</th>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              )}
-              <details className="tarjeta">
-                <summary>Nueva suscripción o convenio</summary>
+              </section>
+
+              <PanelLateral
+                abierto={panel === "convenio"}
+                titulo="Nuevo convenio con código"
+                alCerrar={() => setPanel(null)}
+              >
+                <form
+                  aria-label="Nuevo convenio con código"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const d = new FormData(e.currentTarget);
+                    void enviar(
+                      () =>
+                        pedir("POST", "/admin/convenios", ConvenioCodigo, {
+                          codigo: texto(d, "codigo").toUpperCase(),
+                          plan_id: Number(texto(d, "plan_id")),
+                          precio_bs: Number(texto(d, "precio_bs")),
+                          cupos: Number(texto(d, "cupos")),
+                          vence: texto(d, "vence"),
+                        }),
+                      "Convenio creado",
+                      () => setPanel(null),
+                    );
+                  }}
+                >
+                  <label>
+                    Código (letras, números o guion)
+                    <input name="codigo" required pattern="[A-Za-z0-9\-]{4,32}" maxLength={32} />
+                  </label>
+                  <label>
+                    Plan
+                    <select name="plan_id" required>
+                      {planes.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Precio especial en Bs (0: sin pago)
+                    <input name="precio_bs" type="number" min={0} step="0.01" required />
+                  </label>
+                  <label>
+                    Cupos
+                    <input name="cupos" type="number" min={1} required />
+                  </label>
+                  <label>
+                    Vence
+                    <input name="vence" type="date" required />
+                  </label>
+                  <Boton type="submit" icono={TicketPercent}>
+                    Crear convenio
+                  </Boton>
+                </form>
+              </PanelLateral>
+
+              <PanelLateral
+                abierto={panel === "suscripcion"}
+                titulo="Nueva suscripción o convenio"
+                alCerrar={() => setPanel(null)}
+              >
                 <form
                   aria-label="Nueva suscripción"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const f = e.currentTarget;
-                    const d = new FormData(f);
+                    const d = new FormData(e.currentTarget);
                     const convenio = d.get("convenio") === "on";
                     void enviar(
                       () =>
@@ -442,7 +769,7 @@ export function GestionPlanes() {
                             : null,
                         }),
                       "Suscripción creada",
-                      f,
+                      () => setPanel(null),
                     );
                   }}
                 >
@@ -504,102 +831,18 @@ export function GestionPlanes() {
                     Crear suscripción
                   </Boton>
                 </form>
-              </details>
-            </section>
+              </PanelLateral>
 
-            <section aria-labelledby="t-convenios" className="pila-secciones">
-              <h2 id="t-convenios">Convenios con código</h2>
-              <p className="suave">
-                Un código válido en el registro asigna el plan y el precio del convenio; con precio
-                0, la cuenta queda activa sin pago.
-              </p>
-              {convenios.length > 0 && (
-                <ul className="lista" aria-label="Convenios con código">
-                  {convenios.map((c) => (
-                    <li key={c.id} className="tarjeta" data-convenio={c.codigo}>
-                      <span className="tarjeta-titulo">{c.codigo}</span>
-                      <span className="suave">
-                        {c.plan} · {montoTexto(c.precio_bs)} · Vence: {fechaLegible(c.vence)}
-                      </span>
-                      <span data-usados="convenio">
-                        Usados: {c.usados} de {c.cupos}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <details className="tarjeta">
-                <summary>Nuevo convenio con código</summary>
-                <form
-                  aria-label="Nuevo convenio con código"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = e.currentTarget;
-                    const d = new FormData(f);
-                    void enviar(
-                      () =>
-                        pedir("POST", "/admin/convenios", ConvenioCodigo, {
-                          codigo: texto(d, "codigo").toUpperCase(),
-                          plan_id: Number(texto(d, "plan_id")),
-                          precio_bs: Number(texto(d, "precio_bs")),
-                          cupos: Number(texto(d, "cupos")),
-                          vence: texto(d, "vence"),
-                        }),
-                      "Convenio creado",
-                      f,
-                    );
-                  }}
-                >
-                  <label>
-                    Código (letras, números o guion)
-                    <input name="codigo" required pattern="[A-Za-z0-9\-]{4,32}" maxLength={32} />
-                  </label>
-                  <label>
-                    Plan
-                    <select name="plan_id" required>
-                      {planes.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Precio especial en Bs (0: sin pago)
-                    <input name="precio_bs" type="number" min={0} step="0.01" required />
-                  </label>
-                  <label>
-                    Cupos
-                    <input name="cupos" type="number" min={1} required />
-                  </label>
-                  <label>
-                    Vence
-                    <input name="vence" type="date" required />
-                  </label>
-                  <Boton type="submit" icono={TicketPercent}>
-                    Crear convenio
-                  </Boton>
-                </form>
-              </details>
-            </section>
-
-            <section aria-labelledby="t-instituciones" className="pila-secciones">
-              <h2 id="t-instituciones">Instituciones</h2>
-              <ul className="lista" aria-label="Instituciones">
-                {instituciones.map((i) => (
-                  <li key={i.id} className="tarjeta">
-                    {i.nombre}
-                  </li>
-                ))}
-              </ul>
-              <details className="tarjeta">
-                <summary>Nueva institución o docente independiente</summary>
+              <PanelLateral
+                abierto={panel === "institucion"}
+                titulo="Nueva institución o docente independiente"
+                alCerrar={() => setPanel(null)}
+              >
                 <form
                   aria-label="Nueva institución"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const f = e.currentTarget;
-                    const d = new FormData(f);
+                    const d = new FormData(e.currentTarget);
                     void (async () => {
                       try {
                         const creada = await pedir(
@@ -616,7 +859,7 @@ export function GestionPlanes() {
                         );
                         setClave(creada);
                         setError(null);
-                        f.reset();
+                        setPanel(null);
                         await recargar();
                       } catch (err) {
                         setError(mensajeDe(err));
@@ -648,10 +891,10 @@ export function GestionPlanes() {
                     Crear institución
                   </Boton>
                 </form>
-              </details>
-            </section>
-          </>
-        )}
+              </PanelLateral>
+            </>
+          );
+        }}
       </Cargado>
     </section>
   );
@@ -665,7 +908,7 @@ function CuentasPendientes() {
   );
   const avisar = useAviso();
   return (
-    <section aria-labelledby="t-cuentas" className="pila-secciones">
+    <section aria-labelledby="t-cuentas">
       <h2 id="t-cuentas">Cuentas pendientes de pago</h2>
       <Cargado carga={carga}>
         {(cuentas) =>
@@ -674,43 +917,64 @@ function CuentasPendientes() {
               No hay cuentas esperando la verificación del pago.
             </p>
           ) : (
-            <ul className="lista" aria-label="Cuentas pendientes de pago">
-              {cuentas.map((c) => (
-                <li key={c.suscripcion_id} className="tarjeta" data-cuenta={c.institucion}>
-                  <span className="tarjeta-titulo">
-                    {c.institucion} · {c.plan}
-                  </span>
-                  <div className="suave">
-                    {fechaLegible(c.creada_en)} · {c.nombre} ({c.usuario})
-                    {c.correo && ` · ${c.correo}`}
-                    {c.telefono && ` · ${c.telefono}`}
-                  </div>
-                  <div>
-                    Monto: {montoTexto(c.monto_bs)}
-                    {c.codigo_convenio && ` · convenio ${c.codigo_convenio}`}
-                    {c.qr_generado ? " · QR generado" : " · sin QR"}
-                  </div>
-                  <div className="tarjeta-pie">
-                    <Boton
-                      icono={BadgeCheck}
-                      aria-label={`Activar el plan de ${c.institucion}`}
-                      onClick={() =>
-                        void pedir(
-                          "POST",
-                          `/admin/suscripciones/${c.suscripcion_id}/activar`,
-                          Suscripcion,
-                        ).then(() => {
-                          avisar("Plan activado");
-                          return recargar();
-                        })
-                      }
-                    >
-                      Activar plan
-                    </Boton>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <div
+              className="tabla-contenedor"
+              tabIndex={0}
+              role="region"
+              aria-label="Cuentas pendientes de pago"
+            >
+              <table className="tabla" aria-label="Cuentas pendientes de pago">
+                <thead>
+                  <tr>
+                    <th>Institución y plan</th>
+                    <th>Contacto</th>
+                    <th>Pago</th>
+                    <th>
+                      <span className="visualmente-oculto">Acciones</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cuentas.map((c) => (
+                    <tr key={c.suscripcion_id} data-cuenta={c.institucion}>
+                      <th scope="row">
+                        {c.institucion} · {c.plan}
+                      </th>
+                      <td>
+                        {fechaLegible(c.creada_en)} · {c.nombre} ({c.usuario})
+                        {c.correo && ` · ${c.correo}`}
+                        {c.telefono && ` · ${c.telefono}`}
+                      </td>
+                      <td>
+                        <div>
+                          Monto: {montoTexto(c.monto_bs)}
+                          {c.codigo_convenio && ` · convenio ${c.codigo_convenio}`}
+                          {c.qr_generado ? " · QR generado" : " · sin QR"}
+                        </div>
+                      </td>
+                      <td className="acciones">
+                        <Boton
+                          icono={BadgeCheck}
+                          aria-label={`Activar el plan de ${c.institucion}`}
+                          onClick={() =>
+                            void pedir(
+                              "POST",
+                              `/admin/suscripciones/${c.suscripcion_id}/activar`,
+                              Suscripcion,
+                            ).then(() => {
+                              avisar("Plan activado");
+                              return recargar();
+                            })
+                          }
+                        >
+                          Activar plan
+                        </Boton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )
         }
       </Cargado>
@@ -723,63 +987,120 @@ export function Solicitudes() {
     () => pedir("GET", "/admin/solicitudes-acceso", z.array(SolicitudAcceso)),
     [],
   );
+  const [busqueda, setBusqueda] = useState("");
+  const [estado, setEstado] = useState<"todas" | "nuevas" | "atendidas">("todas");
   return (
     <section className="pila-secciones">
+      <PestanasGestion />
       <PaginaCabecera
         titulo="Solicitudes"
         detalle="Cuentas registradas que esperan la verificación del pago y pedidos de información enviados desde la página de inicio."
       />
       <CuentasPendientes />
-      <h2>Solicitudes de acceso</h2>
-      <Cargado carga={carga}>
-        {(solicitudes) =>
-          solicitudes.length === 0 ? (
-            <EstadoVista tipo="vacio" titulo="Sin solicitudes" data-vacio="true">
-              <p>Cuando alguien pida información desde la página de inicio, aparecerá aquí.</p>
-            </EstadoVista>
-          ) : (
-            <ul className="lista" aria-label="Solicitudes">
-              {solicitudes.map((s) => (
-                <li key={s.id} className="tarjeta" data-solicitud={s.id}>
-                  <span className="tarjeta-titulo">
-                    {s.nombre} · {s.institucion}
-                  </span>
-                  <span className="suave">
-                    {fechaLegible(s.creada_en)} · {s.correo}
-                    {s.telefono && ` · ${s.telefono}`} · Plan: {s.plan ?? "sin elegir"}
-                  </span>
-                  {s.mensaje && <p>{s.mensaje}</p>}
-                  <div className="tarjeta-pie">
-                    {s.atendida ? (
-                      <Chip tono="correcto" icono={CircleCheck}>
-                        Atendida
-                      </Chip>
-                    ) : (
-                      <Boton
-                        variante="secundario"
-                        icono={CheckCheck}
-                        onClick={() =>
-                          void pedir(
-                            "POST",
-                            `/admin/solicitudes-acceso/${s.id}/atender`,
-                            SolicitudAcceso,
-                          ).then(recargar)
-                        }
-                      >
-                        Marcar como atendida
-                      </Boton>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Cargado>
+      <section aria-labelledby="t-solicitudes">
+        <h2 id="t-solicitudes">Solicitudes de acceso</h2>
+        <Cargado carga={carga}>
+          {(solicitudes) => {
+            if (solicitudes.length === 0) {
+              return (
+                <EstadoVista tipo="vacio" titulo="Sin solicitudes" data-vacio="true">
+                  <p>Cuando alguien pida información desde la página de inicio, aparecerá aquí.</p>
+                </EstadoVista>
+              );
+            }
+            const visibles = solicitudes.filter(
+              (s) =>
+                coincide(busqueda, s.nombre, s.institucion, s.correo, s.plan) &&
+                (estado === "todas" || s.atendida === (estado === "atendidas")),
+            );
+            return (
+              <>
+                <BarraHerramientas>
+                  <label>
+                    Buscar persona, institución o correo
+                    <input
+                      type="search"
+                      value={busqueda}
+                      onChange={(e) => setBusqueda(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Estado
+                    <select
+                      value={estado}
+                      onChange={(e) => setEstado(e.target.value as typeof estado)}
+                    >
+                      <option value="todas">Todas</option>
+                      <option value="nuevas">Nuevas</option>
+                      <option value="atendidas">Atendidas</option>
+                    </select>
+                  </label>
+                </BarraHerramientas>
+                <div
+                  className="tabla-contenedor"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Solicitudes"
+                >
+                  <table className="tabla" aria-label="Solicitudes">
+                    <thead>
+                      <tr>
+                        <th>Persona e institución</th>
+                        <th>Contacto</th>
+                        <th>Plan</th>
+                        <th>Mensaje</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibles.map((s) => (
+                        <tr key={s.id} data-solicitud={s.id}>
+                          <th scope="row">
+                            {s.nombre} · {s.institucion}
+                          </th>
+                          <td>
+                            {fechaLegible(s.creada_en)} · {s.correo}
+                            {s.telefono && ` · ${s.telefono}`}
+                          </td>
+                          <td data-plan-solicitado>{s.plan ?? "sin elegir"}</td>
+                          <td>{s.mensaje ?? "—"}</td>
+                          <td className="acciones">
+                            {s.atendida ? (
+                              <Chip tono="correcto" icono={CircleCheck}>
+                                Atendida
+                              </Chip>
+                            ) : (
+                              <Boton
+                                variante="secundario"
+                                icono={CheckCheck}
+                                onClick={() =>
+                                  void pedir(
+                                    "POST",
+                                    `/admin/solicitudes-acceso/${s.id}/atender`,
+                                    SolicitudAcceso,
+                                  ).then(recargar)
+                                }
+                              >
+                                Marcar como atendida
+                              </Boton>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {visibles.length === 0 && (
+                  <p className="suave">Ninguna solicitud coincide con la búsqueda.</p>
+                )}
+              </>
+            );
+          }}
+        </Cargado>
+      </section>
     </section>
   );
 }
-
 const usado = (n: number, limite: number | null) =>
   limite === null ? `${n} (límite: —)` : `${n} de ${limite}`;
 

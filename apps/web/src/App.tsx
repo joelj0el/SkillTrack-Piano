@@ -23,7 +23,13 @@ import { PantallaPago } from "./paginas/pago.tsx";
 import { PaginaRegistro } from "./paginas/registro.tsx";
 import { PanelDocente, PanelEstudiante } from "./paginas/panel.tsx";
 import { BotonPlanes, PaginaPlanes } from "./paginas/planes.tsx";
-import { GestionPlanes, MiPlanPagina, Solicitudes, TableroSuperadmin } from "./paginas/gestion.tsx";
+import {
+  GestionConvenios,
+  GestionPlanes,
+  MiPlanPagina,
+  Solicitudes,
+  TableroSuperadmin,
+} from "./paginas/gestion.tsx";
 import { PaginaSolicitarAcceso } from "./paginas/solicitud.tsx";
 import { InicioPublico } from "./paginas/publica.tsx";
 import { DetalleTarea, MisTareas } from "./paginas/estudiante.tsx";
@@ -199,7 +205,7 @@ function Barra() {
 function EnlaceDestino({ destino, corto = false }: { destino: Destino; corto?: boolean }) {
   const { a, icono: Icono, texto } = destino;
   return (
-    <NavLink to={a} end={a === "/inicio"} aria-label={corto ? texto : undefined}>
+    <NavLink to={a} end={a === "/inicio" || a === "/admin"} aria-label={corto ? texto : undefined}>
       <Icono aria-hidden="true" />
       <span>{corto ? destino.corto : texto}</span>
     </NavLink>
@@ -448,6 +454,14 @@ export function App() {
               element={
                 <Protegida rol="superadmin">
                   <GestionPlanes />
+                </Protegida>
+              }
+            />
+            <Route
+              path="/admin/convenios"
+              element={
+                <Protegida rol="superadmin">
+                  <GestionConvenios />
                 </Protegida>
               }
             />
