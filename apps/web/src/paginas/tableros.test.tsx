@@ -95,7 +95,16 @@ describe("tableros (HU-15)", () => {
     const filas = within(tabla).getAllByRole("row").slice(1);
     expect(filas.map((f) => f.getAttribute("data-estudiante"))).toEqual(["3", "1"]);
     const ritmo = filas[0]!.querySelector('[data-clase="ER-B"]')!;
-    expect(ritmo.textContent).toBe("En 2 de 4 · Tropiezo o pausa");
+    // Diseño v3: el valor y los indicadores van escritos en la celda; el detalle, en su tooltip.
+    expect(ritmo.querySelector(".celda-valor")?.textContent).toBe("En 2 de 4");
+    expect(ritmo.querySelector(".celda-apoyo")?.textContent).toBe("Tropiezo o pausa");
+    expect(ritmo.querySelector("[role=tooltip]")?.textContent).toBe(
+      "Ana · Ritmo: en 2 de sus últimos 4 intentos (Tropiezo o pausa)",
+    );
+    // El nombre lleva a la ficha.
+    expect(within(filas[0]!).getByRole("link", { name: "Ana" }).getAttribute("href")).toBe(
+      "/estudiantes/3",
+    );
     expect(fetch).toHaveBeenCalledWith("/api/tableros/mi-grupo?ultimos=10", expect.anything());
     expect(document.body.textContent).not.toMatch(/puntaje|estrella|posición|mejor|peor/i);
   });

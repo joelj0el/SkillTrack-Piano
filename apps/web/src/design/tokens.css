@@ -59,6 +59,9 @@
   --ancho-plan: 20rem;
   --ancho-panel: 30rem;
   --ancho-busqueda: 22rem;
+  /* Cuadrícula de Mi grupo: ancho mínimo de una celda y del detalle flotante. */
+  --ancho-celda: 7rem;
+  --ancho-detalle: 18rem;
   /* Área táctil mínima (DS-05): 48 px. Los botones se ven de 44 px (celular) o 40 px (PC) y un
      recuadro invisible completa el área táctil (ADR-006). */
   --alto-toque: 3rem;

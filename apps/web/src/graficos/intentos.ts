@@ -6,10 +6,22 @@ import { pedir } from "../api.ts";
  * Intentos de un estudiante que el docente puede ver: los de sus tareas, con las mismas rutas de
  * la ficha (HU-30). La práctica libre (sin tarea) no aparece, igual que en la ficha.
  */
-export async function intentosDelEstudiante(estudianteId: number): Promise<IntentoGuardado[]> {
+export type IntentoConEjercicio = IntentoGuardado & {
+  /** Código del ejercicio de su tarea (EJ-01…), para filtrar por ejercicio. */
+  ejercicio: string | null;
+  nombreEjercicio: string | null;
+};
+
+export async function intentosDelEstudiante(estudianteId: number): Promise<IntentoConEjercicio[]> {
   const tareas = await pedir("GET", `/estudiantes/${estudianteId}/tareas`, z.array(Tarea));
   const listas = await Promise.all(
-    tareas.map((t) => pedir("GET", `/tareas/${t.id}/intentos`, z.array(IntentoGuardado))),
+    tareas.map(async (t) =>
+      (await pedir("GET", `/tareas/${t.id}/intentos`, z.array(IntentoGuardado))).map((i) => ({
+        ...i,
+        ejercicio: t.ejercicio.codigo,
+        nombreEjercicio: t.ejercicio.nombre,
+      })),
+    ),
   );
   const porId = new Map(listas.flat().map((i) => [i.id, i]));
   return [...porId.values()].sort((a, b) => b.iniciado_en.localeCompare(a.iniciado_en));

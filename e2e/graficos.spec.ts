@@ -125,9 +125,11 @@ test.describe("gráficos de progreso (HU-15, HU-30)", () => {
     await expect(fila.locator("[data-clase=ER-B]")).toContainText("En 3 de 3");
     await expect(page.getByLabel("Leyenda del mapa de calor")).toBeVisible();
 
+    // Diseño v3: la tendencia va en una cuadrícula legible, con el valor escrito y su nivel.
     const tendencia = page.locator(`[data-tendencia="${par.estudianteId}"]`);
-    await expect(tendencia.locator("li[data-clase=ER-A]").getByRole("img")).toHaveAttribute(
-      "aria-label",
+    await expect(tendencia.locator("[data-clase=ER-A] .celda-valor")).toHaveText("95 %");
+    await expect(tendencia.locator("[data-clase=ER-A] .celda-apoyo")).toHaveText("Logrado");
+    await expect(tendencia.locator("[data-clase=ER-A] [role=tooltip]")).toContainText(
       "Notas por semana: 70 %, 80 %, 95 %.",
     );
     // Las tarjetas siguen el orden de la tabla (alfabético, el de la API).
@@ -151,11 +153,15 @@ test.describe("gráficos de progreso (HU-15, HU-30)", () => {
     await expect(ficha.locator("[data-figura=errores] li[data-clase=ER-B]")).toContainText(
       "En 3 de 3 intentos",
     );
-    await expect(
-      ficha.locator("[data-figura=tendencia] li[data-clase=ER-A]").getByRole("img"),
-    ).toHaveAttribute("aria-label", "Notas por semana: 70 %, 80 %, 95 %.");
-    await ficha.locator("[data-figura=tendencia] summary").click();
-    await expect(ficha.locator("[data-figura=tendencia]").getByRole("table")).toContainText("95 %");
+    const tendencia = ficha.locator("[data-figura=tendencia]");
+    await expect(tendencia.locator("[data-clase=ER-A] .celda-valor")).toHaveText("95 %");
+    await expect(tendencia.locator("[data-clase=ER-A] [role=tooltip]")).toContainText(
+      "Notas por semana: 70 %, 80 %, 95 %.",
+    );
+    // Filtros de período y de ejercicio sobre los gráficos de la ficha.
+    await ficha.getByLabel("Últimos intentos").selectOption("5");
+    await expect(ficha.getByRole("figure").first()).toContainText("últimos 5 intentos");
+    await expect(ficha.getByLabel("Ejercicio").locator("option")).not.toHaveCount(1);
     await sinErroresGraves(page);
   });
 
@@ -180,6 +186,50 @@ test.describe("gráficos de progreso (HU-15, HU-30)", () => {
       "aria-label",
       /^Intentos del grupo por semana, últimas 8 semanas: .*1, 1, 1\.$/,
     );
+    await sinErroresGraves(page);
+  });
+
+  test("PU-graficos-06: Mi grupo es interactivo: detalle al pasar o tocar, filtros, orden por nombre y enlace a la ficha", async ({
+    page,
+  }) => {
+    await entrar(page, par.docente, CLAVE_NUEVA);
+    await page.goto("/mi-grupo");
+    const fila = page.locator(`[data-figura=mapa-calor] tr[data-estudiante="${par.estudianteId}"]`);
+    const celda = fila.locator("[data-clase=ER-B]");
+    // Al pasar el puntero, el detalle; las celdas miden al menos 36 px de alto.
+    await celda.getByRole("button").hover();
+    await expect(celda.getByRole("tooltip")).toBeVisible();
+    await expect(celda.getByRole("tooltip")).toContainText("en 3 de sus últimos 3 intentos");
+    expect((await celda.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+    // Al tocarla, el detalle queda fijo con el enlace a la ficha.
+    await celda.getByRole("button").click();
+    await celda.locator("[data-fija]").getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`/estudiantes/${par.estudianteId}$`));
+
+    // Filtro de ejercicio: pide a la API solo ese ejercicio.
+    await page.goto("/mi-grupo");
+    const pedido = page.waitForRequest((r) => r.url().includes("ejercicio="));
+    const ejercicio = page.getByRole("combobox", { name: /^Ejercicio/ });
+    await ejercicio.selectOption({ index: 1 });
+    expect((await pedido).url()).toMatch(/ejercicio=EJ-\d{2}/);
+    await ejercicio.selectOption("");
+
+    // Orden solo por nombre, y «solo quienes tienen» filtra sin ordenar por cantidad.
+    const ids = () =>
+      page
+        .locator("[data-figura=mapa-calor] tr[data-estudiante]")
+        .evaluateAll((f) => f.map((e) => e.getAttribute("data-estudiante")));
+    const az = await ids();
+    await page.getByLabel("Orden").selectOption("za");
+    expect(await ids()).toEqual([...az].reverse());
+    await page.getByLabel("Solo quienes tienen").selectOption("ER-B");
+    await expect(
+      page.locator("[data-figura=mapa-calor] tr[data-estudiante]").first(),
+    ).toBeVisible();
+    for (const f of await page.locator("[data-figura=mapa-calor] tr[data-estudiante]").all()) {
+      await expect(f.locator("[data-clase=ER-B] .celda-valor")).not.toHaveText("—");
+    }
+    await expect(page.locator("main")).not.toContainText(SIN_POSICIONES);
     await sinErroresGraves(page);
   });
 });

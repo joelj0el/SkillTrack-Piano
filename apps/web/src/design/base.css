@@ -2998,6 +2998,96 @@ a.tarjeta::after,
   background: var(--calor-4);
 }
 
+/* Cuadrícula de datos (ADR-006): celdas de al menos 36 px (con área táctil de 48) con el valor
+   escrito; el tono acompaña al texto, nunca lo reemplaza. */
+.tabla.cuadricula td.celda {
+  padding: 0;
+  min-width: var(--ancho-celda);
+}
+
+.celda-boton {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--espacio-1);
+  width: 100%;
+  min-height: var(--alto-toque);
+  padding: var(--espacio-2) var(--espacio-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-texto);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-normal);
+  line-height: var(--interlineado-titulo);
+  text-align: left;
+}
+
+.celda-valor {
+  font-weight: var(--peso-fuerte);
+}
+
+.celda-apoyo {
+  font-size: var(--texto-secundario);
+}
+
+.celda.nivel-logrado {
+  background: var(--color-correcto-fondo);
+}
+
+.celda.nivel-logrado .celda-apoyo {
+  color: var(--color-correcto);
+}
+
+.celda.nivel-en-desarrollo {
+  background: var(--color-tiempo-fondo);
+}
+
+.celda.nivel-en-desarrollo .celda-apoyo {
+  color: var(--color-tiempo);
+}
+
+.celda.nivel-por-mejorar {
+  background: var(--color-nota-fondo);
+}
+
+.celda.nivel-por-mejorar .celda-apoyo {
+  color: var(--color-nota);
+}
+
+/* Detalle flotante (tooltip) y detalle fijo con el enlace: fuera del desplazamiento de la tabla. */
+.celda-detalle {
+  position: fixed;
+  z-index: var(--capa-aviso);
+  width: max-content;
+  max-width: min(100vw - var(--espacio-4), var(--ancho-detalle));
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio-sm);
+  background: var(--color-lateral);
+  color: var(--color-lateral-texto);
+  box-shadow: var(--sombra-2);
+  font-size: var(--texto-secundario);
+  line-height: var(--interlineado);
+  pointer-events: none;
+}
+
+.celda-detalle[hidden] {
+  display: none;
+}
+
+.celda-fija {
+  pointer-events: auto;
+}
+
+.celda-fija p {
+  margin: 0 0 var(--espacio-2);
+}
+
+.celda-fija a {
+  color: var(--color-lateral-texto);
+  font-weight: var(--peso-medio);
+}
+
 /* El texto suave no llega a AA sobre los tonos intensos: en las celdas va con el color normal. */
 :is(.calor-1, .calor-2, .calor-3, .calor-4) .suave {
   color: var(--color-texto);

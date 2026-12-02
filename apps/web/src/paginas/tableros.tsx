@@ -1,12 +1,21 @@
-import { IntentoGuardado, MiGrupo, MiProgreso, type SemanaDeProgreso } from "@skilltrack/contracts";
-import { CLASES, type Clase } from "@skilltrack/core";
-import { useState } from "react";
+import {
+  Ejercicio,
+  IntentoGuardado,
+  MiGrupo,
+  MiProgreso,
+  type SemanaDeProgreso,
+} from "@skilltrack/contracts";
+import { CLASES, PRM_22, type Clase } from "@skilltrack/core";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { z } from "zod";
 import { pedir } from "../api.ts";
 import { Cargado, fechaLegible, useCarga } from "../componentes.tsx";
-import { NOMBRE_INDICADOR, NOMBRE_VARIABLE } from "../captura/resultados.ts";
-import { erroresRecurrentes, progresoSemanal } from "../graficos/datos.ts";
-import { escalonDeCalor, intentosDelEstudiante } from "../graficos/intentos.ts";
+import { NOMBRE_NIVEL, NOMBRE_VARIABLE } from "../captura/resultados.ts";
+import { CeldaInteractiva } from "../graficos/cuadricula.tsx";
+import { celdaDeError, celdasDeTendencia, ordenarYFiltrar, type Orden } from "../graficos/grupo.ts";
+import { erroresRecurrentes } from "../graficos/datos.ts";
+import { intentosDelEstudiante, type IntentoConEjercicio } from "../graficos/intentos.ts";
 import {
   BarrasConteo,
   Figura,
@@ -14,7 +23,7 @@ import {
   NOTA_UMBRALES,
   TablaDatos,
 } from "../graficos/graficos.tsx";
-import { EstadoVista, PaginaCabecera } from "../ui/base.tsx";
+import { BarraHerramientas, EstadoVista, PaginaCabecera } from "../ui/base.tsx";
 
 /**
  * HU-15: tableros descriptivos. Solo tendencias del propio estudiante y errores recurrentes;
@@ -209,40 +218,219 @@ export function PaginaMiProgreso() {
 
 const OPCIONES_ULTIMOS = [5, 10, 20];
 
+/** Período: últimos N intentos evaluados. */
+function Periodo({ valor, alCambiar }: { valor: number; alCambiar: (n: number) => void }) {
+  return (
+    <label>
+      Últimos intentos
+      <select name="ultimos" value={valor} onChange={(e) => alCambiar(Number(e.target.value))}>
+        {OPCIONES_ULTIMOS.map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Ejercicio: todos o uno (código y nombre). */
+function FiltroEjercicio({
+  valor,
+  opciones,
+  alCambiar,
+}: {
+  valor: string;
+  opciones: { codigo: string; nombre: string }[];
+  alCambiar: (codigo: string) => void;
+}) {
+  return (
+    <label>
+      Ejercicio
+      <select name="ejercicio" value={valor} onChange={(e) => alCambiar(e.target.value)}>
+        <option value="">Todos</option>
+        {opciones.map((o) => (
+          <option key={o.codigo} value={o.codigo}>
+            {o.codigo} · {o.nombre}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+const NOTA_NIVELES = `El nivel es el de la última semana con datos: Logrado desde ${PRM_22.logrado} %, En desarrollo desde ${PRM_22.enDesarrollo} %. Pasa el puntero o toca una celda para ver cada semana.`;
+
+/** Una fila de la tendencia: el % de la última semana de cada variable, con su nivel escrito. */
+function FilaTendencia({
+  id,
+  nombre,
+  intentos,
+  conEnlace,
+}: {
+  id: number;
+  nombre: string;
+  intentos: IntentoGuardado[];
+  conEnlace: boolean;
+}) {
+  const celdas = celdasDeTendencia(intentos, nombre);
+  const ficha = { a: `/estudiantes/${id}`, texto: `Ver la ficha de ${nombre}` };
+  return (
+    <tr data-tendencia={id}>
+      <th scope="row">{conEnlace ? <Link to={ficha.a}>{nombre}</Link> : nombre}</th>
+      {CLASES.map((c) => {
+        const celda = celdas[c];
+        return (
+          <CeldaInteractiva
+            key={c}
+            clase={c}
+            tono={`nivel-${celda.nivel}`}
+            valor={celda.texto}
+            apoyo={celda.nivel === "no-evaluado" ? undefined : NOMBRE_NIVEL[celda.nivel]}
+            detalle={celda.detalle}
+            ficha={conEnlace ? ficha : undefined}
+          />
+        );
+      })}
+    </tr>
+  );
+}
+
+/** Tabla de tendencia (Mi grupo y la ficha): filas por estudiante y columnas por variable. */
+function TablaTendencia({
+  titulo,
+  children,
+  ...datos
+}: { titulo: string; children: ReactNode } & Record<`data-${string}`, string>) {
+  return (
+    <Figura titulo={titulo} nota={NOTA_NIVELES} {...datos}>
+      <div className="tabla-contenedor" tabIndex={0} role="region" aria-label={titulo}>
+        <table className="tabla cuadricula" aria-label={titulo}>
+          <thead>
+            <tr>
+              <th>Estudiante</th>
+              {CLASES.map((c) => (
+                <th key={c}>{NOMBRE_VARIABLE[c]}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
+    </Figura>
+  );
+}
+
+/** Carga los intentos de un estudiante y dibuja su fila (Mi grupo). */
+function FilaTendenciaDelGrupo({
+  id,
+  nombre,
+  ejercicio,
+  ultimos,
+}: {
+  id: number;
+  nombre: string;
+  ejercicio: string;
+  ultimos: number;
+}) {
+  const { carga } = useCarga(() => intentosDelEstudiante(id), [id]);
+  if (carga.tipo !== "listo") {
+    return (
+      <tr data-tendencia={id}>
+        <th scope="row">{nombre}</th>
+        <td colSpan={CLASES.length} className="suave">
+          {carga.tipo === "cargando" ? "Cargando…" : "No se pudieron cargar sus intentos."}
+        </td>
+      </tr>
+    );
+  }
+  return (
+    <FilaTendencia
+      id={id}
+      nombre={nombre}
+      intentos={delPeriodo(carga.datos, ejercicio, ultimos)}
+      conEnlace
+    />
+  );
+}
+
+/** Intentos del ejercicio elegido (o de todos) y, de ellos, los últimos N evaluados. */
+export function delPeriodo(
+  intentos: readonly IntentoConEjercicio[],
+  ejercicio: string,
+  ultimos: number,
+): IntentoConEjercicio[] {
+  return intentos
+    .filter((i) => i.estado === "evaluado" && (!ejercicio || i.ejercicio === ejercicio))
+    .slice(0, ultimos);
+}
+
 export function PaginaMiGrupo() {
   const [ultimos, setUltimos] = useState(10);
-  const { carga } = useCarga(
-    () => pedir("GET", `/tableros/mi-grupo?ultimos=${ultimos}`, MiGrupo),
-    [ultimos],
-  );
+  const [ejercicio, setEjercicio] = useState("");
+  const [orden, setOrden] = useState<Orden>("az");
+  const [conError, setConError] = useState<Clase | "">("");
+  const consulta = `/tableros/mi-grupo?ultimos=${ultimos}${ejercicio ? `&ejercicio=${ejercicio}` : ""}`;
+  const { carga } = useCarga(() => pedir("GET", consulta, MiGrupo), [consulta]);
+  const catalogo = useCarga(() => pedir("GET", "/catalogo/ejercicios", z.array(Ejercicio)), []);
+  const opciones = catalogo.carga.tipo === "listo" ? catalogo.carga.datos : [];
   return (
-    <section>
+    <section className="pila-secciones">
       <PaginaCabecera
         titulo="Mi grupo"
-        detalle="Errores recurrentes de cada estudiante en sus últimos intentos evaluados. Orden alfabético: no es un ranking."
+        detalle="Errores recurrentes y tendencia de cada estudiante en sus últimos intentos evaluados. Se ordena solo por nombre: no es un ranking."
       />
-      <label>
-        Últimos intentos
-        <select name="ultimos" value={ultimos} onChange={(e) => setUltimos(Number(e.target.value))}>
-          {OPCIONES_ULTIMOS.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-      </label>
+      <BarraHerramientas>
+        <Periodo valor={ultimos} alCambiar={setUltimos} />
+        <FiltroEjercicio valor={ejercicio} opciones={opciones} alCambiar={setEjercicio} />
+        <label>
+          Orden
+          <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)}>
+            <option value="az">Nombre, de la A a la Z</option>
+            <option value="za">Nombre, de la Z a la A</option>
+          </select>
+        </label>
+        <label>
+          Solo quienes tienen
+          <select value={conError} onChange={(e) => setConError(e.target.value as Clase | "")}>
+            <option value="">Cualquier resultado</option>
+            {CLASES.map((c) => (
+              <option key={c} value={c}>
+                Errores de {NOMBRE_VARIABLE[c].toLowerCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+      </BarraHerramientas>
       <Cargado carga={carga}>
-        {({ estudiantes }) =>
-          estudiantes.length === 0 ? (
-            <EstadoVista tipo="vacio" titulo="Sin estudiantes asignados" data-vacio="true">
-              <p>Cuando tengas estudiantes asignados, aquí verás sus errores recurrentes.</p>
-            </EstadoVista>
-          ) : (
-            <div className="pila-secciones">
+        {({ estudiantes }) => {
+          if (estudiantes.length === 0) {
+            return (
+              <EstadoVista tipo="vacio" titulo="Sin estudiantes asignados" data-vacio="true">
+                <p>Cuando tengas estudiantes asignados, aquí verás sus errores recurrentes.</p>
+              </EstadoVista>
+            );
+          }
+          const lista = ordenarYFiltrar(estudiantes, orden, conError || null);
+          if (lista.length === 0) {
+            return <p className="suave">Nadie tiene ese error en el período elegido.</p>;
+          }
+          return (
+            <>
               <Figura
-                titulo="Mapa de calor: en cuántos de los últimos intentos apareció cada clase de error"
+                titulo="Errores recurrentes: en cuántos de los últimos intentos apareció cada clase de error"
                 data-figura="mapa-calor"
-                nota="El tono más intenso indica que el error apareció en más de los últimos intentos de ese estudiante; cada celda lo dice también en palabras. Orden alfabético: no compara estudiantes."
+                nota="Cada celda dice en cuántos de sus últimos intentos apareció el error; el tono más intenso acompaña a los valores más altos. Pasa el puntero o toca una celda para ver el detalle."
+                tabla={
+                  <TablaDatos
+                    titulo="Datos por estudiante y variable"
+                    columnas={["Estudiante", ...CLASES.map((c) => NOMBRE_VARIABLE[c])]}
+                    filas={lista.map((e) => ({
+                      clave: String(e.estudiante_id),
+                      celdas: [e.nombre_visible, ...CLASES.map((c) => celdaDeError(e, c).texto)],
+                    }))}
+                  />
+                }
               >
                 <ul className="calor-leyenda" aria-label="Leyenda del mapa de calor">
                   <li>Sin el error</li>
@@ -252,7 +440,10 @@ export function PaginaMiGrupo() {
                   <li className="calor-4">Más de 3 de cada 4</li>
                 </ul>
                 <div className="tabla-contenedor" tabIndex={0} role="region" aria-label="Mi grupo">
-                  <table className="tabla" aria-label="Errores recurrentes por clase y estudiante">
+                  <table
+                    className="tabla cuadricula"
+                    aria-label="Errores recurrentes por clase y estudiante"
+                  >
                     <thead>
                       <tr>
                         <th>Estudiante</th>
@@ -262,116 +453,112 @@ export function PaginaMiGrupo() {
                       </tr>
                     </thead>
                     <tbody>
-                      {estudiantes.map((e) => (
-                        <tr key={e.estudiante_id} data-estudiante={e.estudiante_id}>
-                          <th scope="row">
-                            {e.nombre_visible}
-                            <span className="suave">
-                              {" "}
-                              · {e.intentos_considerados}{" "}
-                              {e.intentos_considerados === 1 ? "intento" : "intentos"}
-                            </span>
-                          </th>
-                          {CLASES.map((c) => {
-                            const error = e.errores.find((x) => x.clase === c);
-                            return (
-                              <td
-                                key={c}
-                                data-clase={c}
-                                data-intentos={error?.intentos_con_error ?? 0}
-                                className={
-                                  error
-                                    ? `calor-${escalonDeCalor(error.intentos_con_error, e.intentos_considerados)}`
-                                    : undefined
-                                }
-                              >
-                                {error ? (
-                                  <>
-                                    En {error.intentos_con_error} de {e.intentos_considerados}
-                                    <span className="suave">
-                                      {" "}
-                                      ·{" "}
-                                      {error.indicadores.map((i) => NOMBRE_INDICADOR[i]).join(", ")}
-                                    </span>
-                                  </>
-                                ) : (
-                                  "—"
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
+                      {lista.map((e) => {
+                        const ficha = {
+                          a: `/estudiantes/${e.estudiante_id}`,
+                          texto: `Ver la ficha de ${e.nombre_visible}`,
+                        };
+                        return (
+                          <tr key={e.estudiante_id} data-estudiante={e.estudiante_id}>
+                            <th scope="row">
+                              <Link to={ficha.a}>{e.nombre_visible}</Link>
+                              <span className="suave">
+                                {" "}
+                                · {e.intentos_considerados}{" "}
+                                {e.intentos_considerados === 1 ? "intento" : "intentos"}
+                              </span>
+                            </th>
+                            {CLASES.map((c) => {
+                              const celda = celdaDeError(e, c);
+                              return (
+                                <CeldaInteractiva
+                                  key={c}
+                                  clase={c}
+                                  tono={celda.escalon ? `calor-${celda.escalon}` : undefined}
+                                  valor={celda.texto}
+                                  apoyo={celda.indicadores || undefined}
+                                  detalle={celda.detalle}
+                                  ficha={ficha}
+                                  data-intentos={
+                                    e.errores.find((x) => x.clase === c)?.intentos_con_error ?? 0
+                                  }
+                                />
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               </Figura>
-              <h2>Tendencia de cada variable por estudiante</h2>
-              <p className="suave">
-                % semanal de cada variable en los intentos de sus tareas, en orden alfabético. Cada
-                estudiante se compara solo con sus semanas anteriores.
-              </p>
-              <ul className="estudiantes-tendencia">
-                {estudiantes.map((e) => (
-                  <TendenciaDelEstudiante
+              <TablaTendencia
+                titulo="Tendencia de cada variable: % de la última semana"
+                data-figura="tendencia-grupo"
+              >
+                {lista.map((e) => (
+                  <FilaTendenciaDelGrupo
                     key={e.estudiante_id}
                     id={e.estudiante_id}
                     nombre={e.nombre_visible}
+                    ejercicio={ejercicio}
+                    ultimos={ultimos}
                   />
                 ))}
-              </ul>
-            </div>
-          )
-        }
+              </TablaTendencia>
+            </>
+          );
+        }}
       </Cargado>
     </section>
   );
 }
 
-/** Una línea por variable con el % semanal del estudiante (docente: Mi grupo y la ficha). */
-export function TendenciaDelEstudiante({ id, nombre }: { id: number; nombre: string }) {
+/**
+ * Progreso de un estudiante en su ficha (docente): filtros de período y de ejercicio, errores
+ * recurrentes en barras y la tendencia de cada variable. Sin compararlo con otros.
+ */
+export function ProgresoDelEstudiante({ id, nombre }: { id: number; nombre: string }) {
   const { carga } = useCarga(() => intentosDelEstudiante(id), [id]);
+  const [ultimos, setUltimos] = useState(10);
+  const [ejercicio, setEjercicio] = useState("");
   return (
-    <li className="tarjeta" data-tendencia={id}>
-      <h3>{nombre}</h3>
+    <section className="tarjeta pila-secciones" aria-labelledby="ficha-progreso">
+      <h2 id="ficha-progreso">Progreso</h2>
       <Cargado carga={carga}>
-        {(intentos) => <TendenciaPorVariable intentos={intentos} nombre={nombre} />}
+        {(intentos) => {
+          const opciones = [
+            ...new Map(
+              intentos
+                .filter((i) => i.ejercicio)
+                .map((i) => [
+                  i.ejercicio!,
+                  { codigo: i.ejercicio!, nombre: i.nombreEjercicio ?? "" },
+                ]),
+            ).values(),
+          ].sort((a, b) => a.codigo.localeCompare(b.codigo));
+          const elegidos = delPeriodo(intentos, ejercicio, ultimos);
+          return (
+            <>
+              <BarraHerramientas>
+                <Periodo valor={ultimos} alCambiar={setUltimos} />
+                <FiltroEjercicio valor={ejercicio} opciones={opciones} alCambiar={setEjercicio} />
+              </BarraHerramientas>
+              <ErroresFrecuentes
+                intentos={elegidos}
+                ultimos={ultimos}
+                titulo={`Errores en los últimos ${ultimos} intentos evaluados de ${nombre}`}
+              />
+              <TablaTendencia
+                titulo={`Tendencia de cada variable de ${nombre}: % de la última semana`}
+                data-figura="tendencia"
+              >
+                <FilaTendencia id={id} nombre={nombre} intentos={elegidos} conEnlace={false} />
+              </TablaTendencia>
+            </>
+          );
+        }}
       </Cargado>
-    </li>
-  );
-}
-
-export function TendenciaPorVariable({
-  intentos,
-  nombre,
-}: {
-  intentos: IntentoGuardado[];
-  nombre: string;
-}) {
-  const { clases, filas } = filasDeProgreso(progresoSemanal(intentos));
-  if (filas.length === 0) {
-    return <p className="suave">Sin intentos evaluados todavía.</p>;
-  }
-  return (
-    <Figura
-      titulo={`% semanal de cada variable de ${nombre}`}
-      data-figura="tendencia"
-      nota={NOTA_UMBRALES}
-      tabla={
-        <TablaDatos
-          titulo={`Tendencia semanal de ${nombre}`}
-          columnas={["Semana del", ...clases.map((c) => NOMBRE_VARIABLE[c])]}
-          filas={filas.map((f) => ({
-            clave: f.semana,
-            celdas: [
-              fechaLegible(f.semana),
-              ...clases.map((c) => (f.pct[c] === undefined ? "—" : `${f.pct[c]} %`)),
-            ],
-          }))}
-        />
-      }
-    >
-      <LineasPorVariable sufijo=" por semana" series={seriesSemanales(filas, clases)} />
-    </Figura>
+    </section>
   );
 }
