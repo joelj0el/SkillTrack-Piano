@@ -78,7 +78,7 @@ test("PA-HU37-03: el docente ve por día las repeticiones válidas frente a la m
   await practicar(estudiante, tareaId, [[64], [45, 45]]);
 
   await entrar(page, docente, CLAVE_NUEVA);
-  await page.getByRole("link", { name: new RegExp(`Persona ${estudiante}`) }).click();
+  await page.getByRole("link", { name: `Ver la ficha de Persona ${estudiante}` }).click();
   await page.getByText("Avance: 1 de 3 hoy").click();
   const tabla = page.getByRole("table", { name: `Avance por día de la tarea ${tareaId}` });
   await expect(tabla.getByRole("row")).toHaveCount(2); // encabezado + hoy (asignada hoy)
