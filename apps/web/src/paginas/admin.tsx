@@ -19,7 +19,7 @@ import { z } from "zod";
 import { ErrorApi, pedir } from "../api.ts";
 import { Cargado, fechaLegible, useCarga } from "../componentes.tsx";
 import { useSesion } from "../sesion.tsx";
-import { Boton, PaginaCabecera, useAviso } from "../ui/base.tsx";
+import { BarraHerramientas, Boton, PaginaCabecera, PanelLateral, useAviso } from "../ui/base.tsx";
 import { TarjetaResumen } from "../ui/portada.tsx";
 
 const NOMBRE_ROL = {
@@ -75,6 +75,7 @@ export function Usuarios() {
   const [clave, setClave] = useState<{ usuario: string; clave: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const avisar = useAviso();
+  const [panel, setPanel] = useState<"usuario" | "asignacion" | null>(null);
 
   async function crearUsuario(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -92,6 +93,7 @@ export function Usuarios() {
       setClave({ usuario: creado.usuario, clave: creado.clave_temporal });
       setError(null);
       formulario.reset();
+      setPanel(null);
       await recargar();
     } catch (e) {
       setError(mensaje(e));
@@ -108,6 +110,7 @@ export function Usuarios() {
       });
       setError(null);
       avisar("Asignación creada");
+      setPanel(null);
       await recargar();
     } catch (e) {
       setError(mensaje(e));
@@ -128,46 +131,30 @@ export function Usuarios() {
     setClave({ usuario: usuario.usuario, clave: r.clave_temporal });
   }
 
+  const [busqueda, setBusqueda] = useState("");
+  const [rol, setRol] = useState<string>("");
+
   return (
-    <section>
-      <PaginaCabecera titulo="Usuarios" />
+    <section className="pila-secciones">
+      <PaginaCabecera
+        titulo="Usuarios"
+        accion={
+          <div className="accesos">
+            <Boton icono={UserPlus} onClick={() => setPanel("usuario")}>
+              Crear usuario
+            </Boton>
+            <Boton variante="secundario" icono={UsersRound} onClick={() => setPanel("asignacion")}>
+              Asignar estudiante
+            </Boton>
+          </div>
+        }
+      />
       {clave && <ClaveUnaVez {...clave} />}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <h2>Crear usuario</h2>
-      <form className="tarjeta" aria-label="Crear usuario" onSubmit={(e) => void crearUsuario(e)}>
-        <label>
-          Nombre visible
-          <input name="nombre_visible" required maxLength={120} />
-        </label>
-        <label>
-          Usuario (minúsculas, números, punto o guion)
-          <input name="usuario" required pattern="[a-z0-9._\-]{3,64}" />
-        </label>
-        <label>
-          Correo (opcional)
-          <input name="email" type="email" />
-        </label>
-        <label>
-          Rol
-          <select name="rol" defaultValue="estudiante">
-            {Object.entries(NOMBRE_ROL).map(([valor, nombre]) => (
-              <option key={valor} value={valor}>
-                {nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="fila">
-          <input name="es_menor" type="checkbox" /> Menor de edad
-        </label>
-        <Boton type="submit" icono={UserPlus}>
-          Crear usuario
-        </Boton>
-      </form>
       <Cargado carga={carga}>
         {([usuarios, asignaciones, plan]) => {
           const docentes = usuarios.filter((u) => u.roles.includes("docente"));
@@ -178,6 +165,12 @@ export function Usuarios() {
           const sinDocente = estudiantes.filter((e) => !conDocente.has(e.id)).length;
           const deLimite = (n: number, limite: number | null) =>
             limite === null ? String(n) : `${n} de ${limite}`;
+          const texto = busqueda.trim().toLowerCase();
+          const personas = usuarios.filter(
+            (u) =>
+              (!texto || `${u.nombre_visible} ${u.usuario}`.toLowerCase().includes(texto)) &&
+              (!rol || u.roles.includes(rol as (typeof u.roles)[number])),
+          );
           return (
             <>
               <section className="resumen resumen-4" aria-label="Resumen">
@@ -212,83 +205,185 @@ export function Usuarios() {
                   data-indicador="asignaciones"
                 />
               </section>
-              <h2>Personas de la institución</h2>
-              <ul className="lista" aria-label="Personas">
-                {usuarios.map((u) => (
-                  <li key={u.id} className="tarjeta">
-                    <span className="tarjeta-titulo">{u.nombre_visible}</span>
-                    <span className="metadato">{u.usuario}</span>
-                    <div className="suave">
-                      {u.roles.map((r) => NOMBRE_ROL[r]).join(", ")}
-                      {u.es_menor && " · menor de edad"}
-                    </div>
-                    {u.roles.includes("estudiante") && (
-                      <div className="tarjeta-pie">
-                        <Boton
-                          variante="secundario"
-                          icono={KeyRound}
-                          onClick={() => void restablecer(u)}
-                        >
-                          Restablecer contraseña
-                        </Boton>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <h2>Asignar estudiante a docente</h2>
-              <form
-                className="tarjeta"
-                aria-label="Asignar estudiante"
-                onSubmit={(e) => void asignar(e)}
+
+              <section aria-labelledby="t-personas">
+                <h2 id="t-personas">Personas de la institución</h2>
+                <BarraHerramientas>
+                  <label>
+                    Buscar por nombre o usuario
+                    <input
+                      type="search"
+                      value={busqueda}
+                      onChange={(e) => setBusqueda(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Rol
+                    <select value={rol} onChange={(e) => setRol(e.target.value)}>
+                      <option value="">Todos</option>
+                      {Object.entries(NOMBRE_ROL).map(([valor, n]) => (
+                        <option key={valor} value={valor}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </BarraHerramientas>
+                <div className="tabla-contenedor" tabIndex={0} role="region" aria-label="Personas">
+                  <table className="tabla" aria-label="Personas">
+                    <thead>
+                      <tr>
+                        <th>Persona</th>
+                        <th>Usuario</th>
+                        <th>Rol</th>
+                        <th>
+                          <span className="visualmente-oculto">Acciones</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {personas.map((u) => (
+                        <tr key={u.id} data-persona={u.usuario}>
+                          <th scope="row">{u.nombre_visible}</th>
+                          <td>{u.usuario}</td>
+                          <td>
+                            {u.roles.map((r) => NOMBRE_ROL[r]).join(", ")}
+                            {u.es_menor && " · menor de edad"}
+                          </td>
+                          <td className="acciones">
+                            {u.roles.includes("estudiante") && (
+                              <Boton
+                                variante="secundario"
+                                icono={KeyRound}
+                                aria-label={`Restablecer contraseña de ${u.nombre_visible}`}
+                                onClick={() => void restablecer(u)}
+                              >
+                                Restablecer contraseña
+                              </Boton>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {personas.length === 0 && <p className="suave">Nadie coincide con la búsqueda.</p>}
+              </section>
+
+              <section aria-labelledby="t-asignaciones">
+                <h2 id="t-asignaciones">Asignaciones</h2>
+                <div
+                  className="tabla-contenedor"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Asignaciones"
+                >
+                  <table className="tabla" aria-label="Asignaciones">
+                    <thead>
+                      <tr>
+                        <th>Docente</th>
+                        <th>Estudiante</th>
+                        <th>Vigencia</th>
+                        <th>
+                          <span className="visualmente-oculto">Acciones</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {asignaciones.map((a) => (
+                        <tr key={a.id}>
+                          <th scope="row">{nombre(a.docente_id)}</th>
+                          <td>{nombre(a.estudiante_id)}</td>
+                          <td>
+                            Desde {fechaLegible(a.desde)}
+                            {a.hasta ? ` · cerrada el ${fechaLegible(a.hasta)}` : " · vigente"}
+                          </td>
+                          <td className="acciones">
+                            {!a.hasta && (
+                              <Boton
+                                variante="secundario"
+                                icono={Link2Off}
+                                onClick={() => void cerrar(a)}
+                              >
+                                Cerrar asignación
+                              </Boton>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <PanelLateral
+                abierto={panel === "usuario"}
+                titulo="Crear usuario"
+                alCerrar={() => setPanel(null)}
               >
-                <label>
-                  Docente
-                  <select name="docente_id" required>
-                    {docentes.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.nombre_visible}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Estudiante
-                  <select name="estudiante_id" required>
-                    {estudiantes.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.nombre_visible}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Boton type="submit" icono={UsersRound}>
-                  Asignar
-                </Boton>
-              </form>
-              <h2>Asignaciones</h2>
-              <ul className="lista" aria-label="Asignaciones">
-                {asignaciones.map((a) => (
-                  <li key={a.id} className="tarjeta">
-                    {nombre(a.docente_id)} → {nombre(a.estudiante_id)}
-                    <div className="suave">
-                      Desde {fechaLegible(a.desde)}
-                      {a.hasta ? ` · cerrada el ${fechaLegible(a.hasta)}` : " · vigente"}
-                    </div>
-                    {!a.hasta && (
-                      <div className="tarjeta-pie">
-                        <Boton
-                          variante="secundario"
-                          icono={Link2Off}
-                          onClick={() => void cerrar(a)}
-                        >
-                          Cerrar asignación
-                        </Boton>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                <form aria-label="Crear usuario" onSubmit={(e) => void crearUsuario(e)}>
+                  <label>
+                    Nombre visible
+                    <input name="nombre_visible" required maxLength={120} />
+                  </label>
+                  <label>
+                    Usuario (minúsculas, números, punto o guion)
+                    <input name="usuario" required pattern="[a-z0-9._\-]{3,64}" />
+                  </label>
+                  <label>
+                    Correo (opcional)
+                    <input name="email" type="email" />
+                  </label>
+                  <label>
+                    Rol
+                    <select name="rol" defaultValue="estudiante">
+                      {Object.entries(NOMBRE_ROL).map(([valor, n]) => (
+                        <option key={valor} value={valor}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="fila">
+                    <input name="es_menor" type="checkbox" /> Menor de edad
+                  </label>
+                  <Boton type="submit" icono={UserPlus}>
+                    Crear usuario
+                  </Boton>
+                </form>
+              </PanelLateral>
+
+              <PanelLateral
+                abierto={panel === "asignacion"}
+                titulo="Asignar estudiante a docente"
+                alCerrar={() => setPanel(null)}
+              >
+                <form aria-label="Asignar estudiante" onSubmit={(e) => void asignar(e)}>
+                  <label>
+                    Docente
+                    <select name="docente_id" required>
+                      {docentes.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.nombre_visible}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Estudiante
+                    <select name="estudiante_id" required>
+                      {estudiantes.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.nombre_visible}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Boton type="submit" icono={UsersRound}>
+                    Asignar
+                  </Boton>
+                </form>
+              </PanelLateral>
             </>
           );
         }}

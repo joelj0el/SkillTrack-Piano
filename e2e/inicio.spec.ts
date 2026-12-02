@@ -117,3 +117,28 @@ test("PU-inicio-06: en el celular ninguna pantalla de gestión se ensancha por s
     expect(ancho, ruta).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
 });
+
+test("PU-inicio-07: usuarios en tablas con búsqueda y filtro; crear y asignar se abren en un panel lateral", async ({
+  page,
+}) => {
+  await entrarComo(page, "admin.demo");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/usuarios");
+  const personas = page.getByRole("table", { name: "Personas" });
+  await expect(personas).toBeVisible();
+  // Ningún formulario a la vista: se abren desde los botones de arriba a la derecha.
+  await expect(page.getByRole("form")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Rol" }).selectOption("docente");
+  for (const fila of await personas.locator("tbody tr").all()) {
+    await expect(fila).toContainText("Docente");
+  }
+  await page.getByRole("combobox", { name: "Rol" }).selectOption("");
+  await page.getByLabel("Buscar por nombre o usuario").fill("docente.demo");
+  await expect(personas.locator("tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: "Asignar estudiante" }).click();
+  const panel = page.getByRole("dialog", { name: "Asignar estudiante a docente" });
+  await expect(panel.getByRole("form", { name: "Asignar estudiante" })).toBeVisible();
+  await panel.getByRole("button", { name: "Cerrar" }).click();
+  await expect(page.getByRole("table", { name: "Asignaciones" })).toBeVisible();
+  await sinErroresGraves(page);
+});

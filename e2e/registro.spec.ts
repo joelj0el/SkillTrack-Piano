@@ -190,7 +190,7 @@ test("PA-HU40-10: inicio con Iniciar sesión y Empezar ahora, textos legales y a
     await asistente.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Usuarios" })).toBeVisible();
     // Su primer estudiante quedó asignado a él.
-    await expect(page.getByRole("list", { name: "Asignaciones" })).toContainText(
+    await expect(page.getByRole("table", { name: "Asignaciones" })).toContainText(
       "Estudiante de prueba",
     );
 

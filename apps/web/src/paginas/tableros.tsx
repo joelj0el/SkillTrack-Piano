@@ -13,16 +13,17 @@ import { pedir } from "../api.ts";
 import { Cargado, fechaLegible, useCarga } from "../componentes.tsx";
 import { NOMBRE_NIVEL, NOMBRE_VARIABLE } from "../captura/resultados.ts";
 import { CeldaInteractiva } from "../graficos/cuadricula.tsx";
-import { celdaDeError, celdasDeTendencia, ordenarYFiltrar, type Orden } from "../graficos/grupo.ts";
+import {
+  celdaDeError,
+  celdasDeTendencia,
+  celdasDesdeSemanas,
+  ordenarYFiltrar,
+  type CeldaTendencia,
+  type Orden,
+} from "../graficos/grupo.ts";
 import { erroresRecurrentes } from "../graficos/datos.ts";
 import { intentosDelEstudiante, type IntentoConEjercicio } from "../graficos/intentos.ts";
-import {
-  BarrasConteo,
-  Figura,
-  LineasPorVariable,
-  NOTA_UMBRALES,
-  TablaDatos,
-} from "../graficos/graficos.tsx";
+import { BarrasConteo, Figura, TablaDatos } from "../graficos/graficos.tsx";
 import { BarraHerramientas, EstadoVista, PaginaCabecera } from "../ui/base.tsx";
 
 /**
@@ -160,13 +161,17 @@ export function PaginaMiProgreso() {
           const { clases, filas } = filasDeProgreso(semanas);
           return (
             <div className="pila-secciones">
-              <Figura
+              <TablaTendencia
                 titulo="Tu % en cada variable, semana a semana"
+                primera="Período"
                 data-figura="progreso"
-                nota={`${NOTA_UMBRALES} La tabla de abajo tiene los mismos datos.`}
               >
-                <LineasPorVariable sufijo=" por semana" series={seriesSemanales(filas, clases)} />
-              </Figura>
+                <FilaCeldas
+                  data-progreso="ultima"
+                  cabecera="Tu última semana"
+                  celdas={celdasDesdeSemanas(semanas, "Tú")}
+                />
+              </TablaTendencia>
               <div className="tabla-contenedor" tabIndex={0} role="region" aria-label="Mi progreso">
                 <table className="tabla" aria-label="Calificación por variable por semana">
                   <thead>
@@ -261,6 +266,38 @@ function FiltroEjercicio({
 
 const NOTA_NIVELES = `El nivel es el de la última semana con datos: Logrado desde ${PRM_22.logrado} %, En desarrollo desde ${PRM_22.enDesarrollo} %. Pasa el puntero o toca una celda para ver cada semana.`;
 
+/** Fila de celdas de tendencia: una por variable, con su valor, su nivel y la serie al pasar. */
+function FilaCeldas({
+  cabecera,
+  celdas,
+  ficha,
+  ...datos
+}: {
+  cabecera: ReactNode;
+  celdas: Record<Clase, CeldaTendencia>;
+  ficha?: { a: string; texto: string } | undefined;
+} & Record<`data-${string}`, string | number>) {
+  return (
+    <tr {...datos}>
+      <th scope="row">{cabecera}</th>
+      {CLASES.map((c) => {
+        const celda = celdas[c];
+        return (
+          <CeldaInteractiva
+            key={c}
+            clase={c}
+            tono={`nivel-${celda.nivel}`}
+            valor={celda.texto}
+            apoyo={celda.nivel === "no-evaluado" ? undefined : NOMBRE_NIVEL[celda.nivel]}
+            detalle={celda.detalle}
+            ficha={ficha}
+          />
+        );
+      })}
+    </tr>
+  );
+}
+
 /** Una fila de la tendencia: el % de la última semana de cada variable, con su nivel escrito. */
 function FilaTendencia({
   id,
@@ -273,42 +310,31 @@ function FilaTendencia({
   intentos: IntentoGuardado[];
   conEnlace: boolean;
 }) {
-  const celdas = celdasDeTendencia(intentos, nombre);
   const ficha = { a: `/estudiantes/${id}`, texto: `Ver la ficha de ${nombre}` };
   return (
-    <tr data-tendencia={id}>
-      <th scope="row">{conEnlace ? <Link to={ficha.a}>{nombre}</Link> : nombre}</th>
-      {CLASES.map((c) => {
-        const celda = celdas[c];
-        return (
-          <CeldaInteractiva
-            key={c}
-            clase={c}
-            tono={`nivel-${celda.nivel}`}
-            valor={celda.texto}
-            apoyo={celda.nivel === "no-evaluado" ? undefined : NOMBRE_NIVEL[celda.nivel]}
-            detalle={celda.detalle}
-            ficha={conEnlace ? ficha : undefined}
-          />
-        );
-      })}
-    </tr>
+    <FilaCeldas
+      data-tendencia={id}
+      cabecera={conEnlace ? <Link to={ficha.a}>{nombre}</Link> : nombre}
+      celdas={celdasDeTendencia(intentos, nombre)}
+      ficha={conEnlace ? ficha : undefined}
+    />
   );
 }
 
 /** Tabla de tendencia (Mi grupo y la ficha): filas por estudiante y columnas por variable. */
 function TablaTendencia({
   titulo,
+  primera = "Estudiante",
   children,
   ...datos
-}: { titulo: string; children: ReactNode } & Record<`data-${string}`, string>) {
+}: { titulo: string; primera?: string; children: ReactNode } & Record<`data-${string}`, string>) {
   return (
     <Figura titulo={titulo} nota={NOTA_NIVELES} {...datos}>
       <div className="tabla-contenedor" tabIndex={0} role="region" aria-label={titulo}>
         <table className="tabla cuadricula" aria-label={titulo}>
           <thead>
             <tr>
-              <th>Estudiante</th>
+              <th>{primera}</th>
               {CLASES.map((c) => (
                 <th key={c}>{NOMBRE_VARIABLE[c]}</th>
               ))}

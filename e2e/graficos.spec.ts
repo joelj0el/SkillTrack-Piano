@@ -87,7 +87,7 @@ test.describe("gráficos de progreso (HU-15, HU-30)", () => {
     }
   });
 
-  test("PU-graficos-02: Mi progreso tiene una línea por variable y los errores más frecuentes en barras", async ({
+  test("PU-graficos-02: Mi progreso muestra cada variable con su valor y nivel, y los errores más frecuentes en barras", async ({
     page,
   }) => {
     await entrar(page, par.estudiante, CLAVE_NUEVA);
@@ -96,9 +96,11 @@ test.describe("gráficos de progreso (HU-15, HU-30)", () => {
     await expect(progreso.locator("figcaption")).toHaveText(
       "Tu % en cada variable, semana a semana",
     );
-    const notas = progreso.locator("[data-grafico=lineas] li[data-clase=ER-A]");
-    await expect(notas.getByRole("img")).toHaveAttribute(
-      "aria-label",
+    // Diseño v3: la última semana en una cuadrícula legible; la serie, al pasar o tocar.
+    const notas = progreso.locator("[data-progreso=ultima] [data-clase=ER-A]");
+    await expect(notas.locator(".celda-valor")).toHaveText("95 %");
+    await expect(notas.locator(".celda-apoyo")).toHaveText("Logrado");
+    await expect(notas.getByRole("tooltip", { includeHidden: true })).toContainText(
       "Notas por semana: 70 %, 80 %, 95 %.",
     );
     // La tabla equivalente sigue visible debajo.

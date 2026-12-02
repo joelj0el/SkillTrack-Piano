@@ -220,6 +220,11 @@ svg {
   }
 }
 
+/* Título de una columna de la retícula: sin el margen de sección de arriba. */
+.titulo-junto {
+  margin-top: 0;
+}
+
 /* El texto corrido no se estira a todo el ancho. */
 .legal-texto,
 .pagina-cabecera p {

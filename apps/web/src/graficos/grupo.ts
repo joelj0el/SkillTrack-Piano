@@ -1,4 +1,4 @@
-import type { EstudianteDelGrupo, IntentoGuardado } from "@skilltrack/contracts";
+import type { EstudianteDelGrupo, IntentoGuardado, SemanaDeProgreso } from "@skilltrack/contracts";
 import { CLASES, nivelPrm22, type Clase } from "@skilltrack/core";
 import { NOMBRE_INDICADOR, NOMBRE_NIVEL, NOMBRE_VARIABLE } from "../captura/resultados.ts";
 import { progresoSemanal } from "./datos.ts";
@@ -82,7 +82,14 @@ export function celdasDeTendencia(
   intentos: readonly IntentoGuardado[],
   nombre: string,
 ): Record<Clase, CeldaTendencia> {
-  const semanas = progresoSemanal(intentos);
+  return celdasDesdeSemanas(progresoSemanal(intentos), nombre);
+}
+
+/** Lo mismo, a partir de las semanas ya agregadas (Mi progreso del estudiante). */
+export function celdasDesdeSemanas(
+  semanas: readonly SemanaDeProgreso[],
+  nombre: string,
+): Record<Clase, CeldaTendencia> {
   return Object.fromEntries(
     CLASES.map((c) => {
       const valores = semanas.filter((s) => s.clase === c).map((s) => s.pct_promedio);
